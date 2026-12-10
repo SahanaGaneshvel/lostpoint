@@ -1,0 +1,153 @@
+// REST API (docs/CONTRACTS.md section 2).
+import express from 'express';
+import multer from 'multer';
+import { requireAuth, requireTeacher } from './auth.js';
+import { getStore, recapKey } from './store.js';
+import { LiveSession, getLive, loadLiveById, registerLive } from './live.js';
+import { analyseSlides, PromptError } from './gemini.js';
+import { endSession } from './sockets.js';
+
+const upload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 20 * 1024 * 1024, files: 1 }
+});
+
+/** Counts pages in an uncompressed page tree; 0 when the PDF hides them in object streams. */
+export function countPdfPages(buf) {
+  const m = buf.toString('latin1').match(/\/Type\s*\/Page(?![a-zA-Z])/g);
+  return m ? m.length : 0;
+}
+
+const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
+
+export function createApi(io) {
+  const api = express.Router();
+  api.use(express.json({ limit: '32kb' }));
+
+  api.get('/health', (_req, res) => res.json({ ok: true }));
+
+  // Used by the load test to watch memory; no personal data.
+  api.get('/stats', (_req, res) => {
+    const mem = process.memoryUsage();
+    res.json({
+      rssMB: Math.round(mem.rss / 1048576),
+      heapMB: Math.round(mem.heapUsed / 1048576),
+      sockets: io.engine.clientsCount,
+      uptimeS: Math.round(process.uptime())
+    });
+  });
+
+  api.post('/sessions', requireTeacher, wrap(async (req, res) => {
+    const title = String(req.body?.title || '').trim().slice(0, 120);
+    if (!title) return res.status(400).json({ code: 'bad_request', message: 'A class title is required.' });
+    const store = await getStore();
+    const doc = await store.createSession({ title, teacherUid: req.user.uid });
+    registerLive(new LiveSession(doc));
+    res.status(201).json({ sessionId: doc.sessionId, sessionCode: doc.code });
+  }));
+
+  async function ownedLive(req, res) {
+    const live = await loadLiveById(req.params.id);
+    if (!live) {
+      res.status(404).json({ code: 'not_found', message: 'No live class with that id.' });
+      return null;
+    }
+    if (live.teacherUid !== req.user.uid) {
+      res.status(403).json({ code: 'forbidden', message: 'Only the teacher who created this class can do that.' });
+      return null;
+    }
+    return live;
+  }
+
+  api.post('/sessions/:id/slides', requireTeacher, upload.single('pdf'), wrap(async (req, res) => {
+    const live = await ownedLive(req, res);
+    if (!live) return;
+    const buf = req.file?.buffer;
+    if (!buf || buf.subarray(0, 5).toString('latin1') !== '%PDF-') {
+      return res.status(400).json({ code: 'bad_pdf', message: 'Please upload a PDF file.' });
+    }
+    const store = await getStore();
+    const pdfPath = await store.savePdf(live.id, buf);
+    const hint = Number(req.body?.pages);
+    const pages = countPdfPages(buf) || (Number.isInteger(hint) && hint > 0 && hint <= 500 ? hint : 0);
+    let slides;
+    try {
+      const uri = store.pdfUri(live.id);
+      slides = await analyseSlides(uri ? { uri } : { bytes: buf }, pages);
+    } catch (e) {
+      const code = e instanceof PromptError ? e.code : 'gemini_failed';
+      console.error('[slides]', code, e.message);
+      return res.status(code === 'prompt_missing' ? 503 : 502).json({ code, message: e.message });
+    }
+    const totalSlides = Math.max(pages, ...slides.map((s) => s.slide));
+    slides = slides.filter((s) => s.slide <= totalSlides);
+    await store.saveSlides(live.id, slides);
+    await store.updateSession(live.id, { totalSlides, pdfPath });
+    live.slides = slides;
+    live.totalSlides = totalSlides;
+    live.pdfPath = pdfPath;
+    live.setSlide(1);
+    // Everyone already in the room gets the slides without rejoining.
+    io.to(live.id).emit('session_state', live.state());
+    res.json({ totalSlides });
+  }));
+
+  api.get('/sessions/:id/pdf', requireAuth, wrap(async (req, res) => {
+    const store = await getStore();
+    const doc = getLive(req.params.id) || (await store.getSession(req.params.id));
+    if (!doc || !doc.pdfPath) return res.status(404).json({ code: 'not_found', message: 'No slides yet.' });
+    const buf = await store.readPdf(req.params.id);
+    res.set('Cache-Control', 'private, max-age=3600').type('application/pdf').send(buf);
+  }));
+
+  api.post('/sessions/:id/end', requireTeacher, wrap(async (req, res) => {
+    const live = await ownedLive(req, res);
+    if (!live) return;
+    await endSession(io, live);
+    res.json({ ok: true });
+  }));
+
+  api.get('/sessions/:id/recap', requireAuth, wrap(async (req, res) => {
+    const store = await getStore();
+    const session = await store.getSession(req.params.id);
+    if (!session) return res.status(404).json({ code: 'not_found', message: 'No class with that id.' });
+    if (session.recapStatus !== 'ready') return res.json({ status: 'pending', items: [] });
+    const live = getLive(req.params.id);
+    const st = live?.students.get(req.user.uid) || (await store.getStudents(req.params.id)).get(req.user.uid);
+    if (!st) return res.json({ status: 'ready', items: [] });
+    const flagged = [...(st.flaggedSlides || [])].sort((a, b) => a - b);
+    const items = [];
+    for (const slide of flagged) {
+      const r = await store.getRecap(recapKey(req.params.id, slide, st.lang, st.mode));
+      if (!r) continue;
+      const item = { slide, title: r.title, text: r.text, check: r.check || [] };
+      if (st.audio && r.audioPath) item.audioUrl = `/api/audio/${encodeURIComponent(recapKey(req.params.id, slide, st.lang, st.mode))}.mp3`;
+      items.push(item);
+    }
+    res.json({ status: 'ready', lang: st.lang, items });
+  }));
+
+  // Audio files are named by an unguessable session id, so <audio src> works without headers.
+  api.get('/audio/:name', wrap(async (req, res) => {
+    const name = req.params.name;
+    if (!/^[A-Za-z0-9_-]+\.mp3$/.test(name)) return res.status(400).end();
+    const store = await getStore();
+    try {
+      const buf = await store.readAudio(name);
+      res.set('Cache-Control', 'private, max-age=86400').type('audio/mpeg').send(buf);
+    } catch {
+      res.status(404).end();
+    }
+  }));
+
+  api.use((err, _req, res, _next) => {
+    if (err instanceof multer.MulterError) {
+      const tooBig = err.code === 'LIMIT_FILE_SIZE';
+      return res.status(tooBig ? 413 : 400).json({ code: tooBig ? 'too_large' : 'bad_upload', message: tooBig ? 'The PDF must be 20 MB or smaller.' : err.message });
+    }
+    console.error('[api]', err);
+    res.status(500).json({ code: 'server_error', message: 'Something went wrong on the server.' });
+  });
+
+  return api;
+}
