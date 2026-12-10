@@ -20,7 +20,7 @@ Built for the **Smart Education** theme of the Digital Campus on Google Cloud Ha
 | `docs/HANDOFF.md` | Session log so agents can pick up each other's work | both |
 | `docs/DECISIONS.md` | Decisions and contract changes | both |
 | `server/` | Node.js + Express + Socket.IO backend | A |
-| `web/` | Teacher, student and recap pages (plain HTML) | A |
+| `web/` | Teacher, student and recap apps (React + Vite) | A |
 | `infra/` | VM setup, Caddyfile, deploy script | A |
 | `prompts/` | Gemini prompt files | B |
 | `content/` | All UI wording in English, Tamil, Hindi | B |
@@ -29,16 +29,24 @@ Built for the **Smart Education** theme of the Digital Campus on Google Cloud Ha
 
 ## Run locally
 
+No Google Cloud needed: without `GCP_PROJECT_ID` the server uses an in-memory store, dev sign-in
+and mock AI (see `docs/ARCHITECTURE.md` → "Local fallbacks").
+
 ```bash
-cd server
-cp ../.env.example .env      # fill in project id, bucket name
-npm install
-npm run dev                  # http://localhost:8080
+cd server && npm install && npm run dev        # API + Socket.IO on http://localhost:8080
+cd web && npm install && npm run dev           # UI with hot reload on http://localhost:5173
 ```
 
-Google APIs need Application Default Credentials locally:
+Open `http://localhost:5173/teacher/` and, in another browser profile or phone on the same
+network, `http://localhost:5173/student/`. Or build once (`cd web && npm run build`) and use
+everything from `http://localhost:8080`.
+
+With real Google services: copy `.env.example` to `server/.env`, fill it in, and run
 `gcloud auth application-default login`.
+
+Checks: `cd server && npm run lint && npm test` · `cd web && npm run lint && npm run build` ·
+load test: `cd test/load && npm install && node taps.js` (see the file header).
 
 ## Deploy
 
-See `docs/ARCHITECTURE.md` → "VM setup" and `infra/deploy.sh`.
+See `infra/GCLOUD.md` (one-time cloud setup, run by a human) and `infra/deploy.sh`.

@@ -58,8 +58,9 @@ Rules:
 ## 4. Tech rules
 
 - Runtime: Node.js 20 LTS, Express, Socket.IO. Plain ES modules (`"type": "module"`).
-- Frontend: plain HTML, CSS and JavaScript. No build step, no framework. Libraries only from
-  a CDN with pinned versions (Socket.IO client, Firebase JS SDK, PDF.js).
+- Frontend: React 19 + Vite in `web/` (decision of 10 Dec 2026, see DECISIONS.md). Dependencies
+  come from npm with a lockfile. Build on a laptop (`cd web && npm run build`); the VM only
+  serves `web/dist`. Never build on the VM.
 - Hosting: one Compute Engine e2-micro VM in `us-central1` (1 GB RAM). Keep memory use low:
   no heavy work during a live lecture; Node heap capped near 512 MB.
 - Google services are called from the server only, using the VM's attached service account.
@@ -72,7 +73,7 @@ Rules:
 
 ## 5. Checks before every push
 
-- `npm run lint` and `npm test` in `server/` pass.
+- `npm run lint` and `npm test` in `server/` pass; `npm run lint` and `npm run build` in `web/` pass.
 - The server starts locally with `npm run dev` and `GET /api/health` returns `{"ok":true}`.
 - Any page you touched loads with no console errors.
 - If you changed an event or a data shape, `docs/CONTRACTS.md` says the same thing.

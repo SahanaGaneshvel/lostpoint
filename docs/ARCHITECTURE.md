@@ -81,14 +81,30 @@ server/
   src/recapJob.js       after-class job
   src/bigquery.js       session export
   test/                 unit tests
-web/
-  teacher/index.html    teacher console
-  student/index.html    student page
-  recap/index.html      recap page
-  shared/lp-client.js   socket, auth and mic helpers
-  shared/a11y.css       accessibility modes (simple, dyslexia font, high contrast)
-  shared/strings.js     loads content/strings.json
+web/                    React 19 + Vite, built to web/dist (served by Caddy)
+  teacher/ student/ recap/ index.html   page entries
+  src/teacher/TeacherApp.jsx   sign-in, create, lobby (code + QR + upload), presenter + radar
+  src/student/StudentApp.jsx   join, live slide + description, Lost/Got it, captions, catch up, ask
+  src/recap/RecapApp.jsx       recap cards, audio player, 3-question check
+  src/lib/client.js            auth (Firebase or dev), API, socket, mic, PDF.js
+  src/lib/pcm-worklet.js       AudioWorklet: mic -> 16 kHz LINEAR16 100 ms frames
+  src/lib/i18n.jsx             loads /content/strings.json at runtime
+  src/ui/                      design system (ui.css) + shared components
+  src/lib/firebase-config.js   public Firebase web config (null = local dev mode)
 infra/
-  setup-vm.sh  Caddyfile  ecosystem.config.cjs  deploy.sh
+  setup-vm.sh  Caddyfile  ecosystem.config.cjs  deploy.sh  GCLOUD.md (commands for a human)
 prompts/   content/   test/load/   test/checklists/   pitch/
 ```
+
+## Local fallbacks (no cloud needed)
+
+`server/src/config.js` picks each mode from the environment. With no `GCP_PROJECT_ID`:
+
+| Setting | Default without GCP | With GCP |
+|---|---|---|
+| `STORE` | `memory` (data in RAM, files in `server/tmp/`) | `gcp` (Firestore + Cloud Storage) |
+| `AUTH_MODE` | `dev` (tokens `dev:<uid>`, refused when `NODE_ENV=production`) | `firebase` |
+| `AI_MODE` | `mock` (placeholder slide data, recaps, captions, audio) | `real` (Gemini, STT, TTS, BigQuery) |
+
+Each can be set on its own, e.g. `AI_MODE=real STORE=memory` to test Gemini from a laptop with
+`gcloud auth application-default login`.
