@@ -1,0 +1,32 @@
+{
+  "en": {
+    "app.name": "LostPoint",
+    "btn.lost": "I'm lost",
+    "btn.gotIt": "Got it",
+    "btn.catchMeUp": "Catch me up",
+    "btn.ask": "Ask a question",
+    "join.codeLabel": "Class code",
+    "join.button": "Join class",
+    "teacher.alert": "TODO"
+  },
+  "ta": {
+    "app.name": "LostPoint",
+    "btn.lost": "TODO",
+    "btn.gotIt": "TODO",
+    "btn.catchMeUp": "TODO",
+    "btn.ask": "TODO",
+    "join.codeLabel": "TODO",
+    "join.button": "TODO",
+    "teacher.alert": "TODO"
+  },
+  "hi": {
+    "app.name": "LostPoint",
+    "btn.lost": "TODO",
+    "btn.gotIt": "TODO",
+    "btn.catchMeUp": "TODO",
+    "btn.ask": "TODO",
+    "join.codeLabel": "TODO",
+    "join.button": "TODO",
+    "teacher.alert": "TODO"
+  }
+}
