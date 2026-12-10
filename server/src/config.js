@@ -46,7 +46,8 @@ export const config = {
   // real | mock. mock returns placeholder slide data / recaps, no Gemini, STT or TTS calls.
   ai: env.AI_MODE || (hasGcp ? 'real' : 'mock'),
   promptsDir: env.PROMPTS_DIR || path.join(REPO_DIR, 'prompts'),
-  webDir: path.join(REPO_DIR, 'web'),
+  // Built React pages (cd web && npm run build). In dev, use Vite on :5173 instead.
+  webDir: env.WEB_DIR || path.join(REPO_DIR, 'web', 'dist'),
   contentDir: path.join(REPO_DIR, 'content'),
   dataDir: env.DATA_DIR || path.join(SERVER_DIR, 'tmp'),
   countsIntervalMs: Number(env.COUNTS_INTERVAL_MS || 5000),

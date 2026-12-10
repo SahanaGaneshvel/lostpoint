@@ -11,7 +11,7 @@ const { planRecaps, slideText } = await import('../src/recapJob.js');
 const { countPdfPages } = await import('../src/api.js');
 const { clipToBytes } = await import('../src/tts.js');
 const { newSessionCode } = await import('../src/store.js');
-const { downsample, floatTo16 } = await import('../../web/shared/pcm.js');
+const { downsample, floatTo16 } = await import('../../web/src/lib/pcm.js');
 const { tinyPdf } = await import('./helpers.js');
 
 function session(totalSlides = 5) {

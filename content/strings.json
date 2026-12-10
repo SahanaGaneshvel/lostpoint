@@ -147,7 +147,8 @@
     "recap.checkHeading": "Check yourself",
     "recap.showAnswer": "Show answer",
     "recap.hideAnswer": "Hide answer",
-    "recap.back": "Join another class"
+    "recap.back": "Join another class",
+    "recap.readyOne": "1 slide to review"
   },
   "ta": {
     "app.name": "LostPoint",
@@ -297,7 +298,8 @@
     "recap.checkHeading": "TODO",
     "recap.showAnswer": "TODO",
     "recap.hideAnswer": "TODO",
-    "recap.back": "TODO"
+    "recap.back": "TODO",
+    "recap.readyOne": "TODO"
   },
   "hi": {
     "app.name": "LostPoint",
@@ -447,6 +449,7 @@
     "recap.checkHeading": "TODO",
     "recap.showAnswer": "TODO",
     "recap.hideAnswer": "TODO",
-    "recap.back": "TODO"
+    "recap.back": "TODO",
+    "recap.readyOne": "TODO"
   }
 }

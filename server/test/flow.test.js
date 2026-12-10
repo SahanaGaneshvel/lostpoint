@@ -43,8 +43,8 @@ test('GET /api/health', async () => {
   assert.deepEqual(await res.json(), { ok: true });
 });
 
-test('pages and strings are served', async () => {
-  for (const p of ['/teacher/', '/student/', '/recap/', '/content/strings.json', '/shared/lp-client.js']) {
+test('strings are served', async () => {
+  for (const p of ['/content/strings.json']) {
     const res = await fetch(base + p);
     assert.equal(res.status, 200, p);
   }
