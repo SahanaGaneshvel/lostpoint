@@ -6,6 +6,7 @@ import { getStore, recapKey } from './store.js';
 import { LiveSession, getLive, loadLiveById, registerLive } from './live.js';
 import { analyseSlides, PromptError } from './gemini.js';
 import { endSession } from './sockets.js';
+import { budgetReport, BudgetError } from './budget.js';
 
 const upload = multer({
   storage: multer.memoryStorage(),
@@ -33,7 +34,8 @@ export function createApi(io) {
       rssMB: Math.round(mem.rss / 1048576),
       heapMB: Math.round(mem.heapUsed / 1048576),
       sockets: io.engine.clientsCount,
-      uptimeS: Math.round(process.uptime())
+      uptimeS: Math.round(process.uptime()),
+      budget: budgetReport()
     });
   });
 
@@ -75,9 +77,10 @@ export function createApi(io) {
       const uri = store.pdfUri(live.id);
       slides = await analyseSlides(uri ? { uri } : { bytes: buf }, pages);
     } catch (e) {
-      const code = e instanceof PromptError ? e.code : 'gemini_failed';
+      const code = e instanceof PromptError || e instanceof BudgetError ? e.code : 'gemini_failed';
       console.error('[slides]', code, e.message);
-      return res.status(code === 'prompt_missing' ? 503 : 502).json({ code, message: e.message });
+      const status = { prompt_missing: 503, budget_exceeded: 429 }[code] || 502;
+      return res.status(status).json({ code, message: e.message });
     }
     const totalSlides = Math.max(pages, ...slides.map((s) => s.slide));
     slides = slides.filter((s) => s.slide <= totalSlides);

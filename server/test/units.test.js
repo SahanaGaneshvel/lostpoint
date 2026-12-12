@@ -156,3 +156,14 @@ test('audio: 48 kHz float to 16 kHz LINEAR16', () => {
   assert.equal(pcm[0], Math.trunc(0.5 * 0x7fff));
   assert.deepEqual([...floatTo16(new Float32Array([-2, 2]))], [-32768, 32767]);
 });
+
+test('spending caps: ceilings are fixed in code and block anything above them', async () => {
+  const { canSpend, budgetReport } = await import('../src/budget.js');
+  const r = budgetReport();
+  assert.ok(r.gemini_calls.totalCap <= 2000);
+  assert.ok(r.stt_seconds.totalCap <= 25 * 3600);
+  assert.ok(r.tts_chars.totalCap <= 1000000);
+  assert.equal(canSpend('gemini_calls', 1), true);
+  assert.equal(canSpend('gemini_calls', 2001), false);
+  assert.equal(canSpend('tts_chars', 1000001), false);
+});

@@ -3,6 +3,10 @@
 // STT_RESTART_MS (default 4.5 min). New audio goes to the new stream at once; the old stream
 // is ended (not destroyed) so it still delivers final results for audio it already received.
 import { config } from './config.js';
+import { spend } from './budget.js';
+
+// LINEAR16 at 16 kHz mono = 32000 bytes a second of audio.
+const BYTES_PER_SECOND = 32000;
 
 let client = null;
 async function getClient() {
@@ -25,6 +29,8 @@ export function createCaptionStream({ phrases = [], onCaption, onError = () => {
   let idleTimer = null;
   let closed = false;
   let opening = null;
+  let sttBytes = 0;
+  let capWarned = false;
 
   async function open() {
     if (config.ai === 'mock') {
@@ -69,6 +75,20 @@ export function createCaptionStream({ phrases = [], onCaption, onError = () => {
   return {
     async write(chunk) {
       if (closed) return;
+      // Bill in whole seconds; once the cap is hit, drop audio and close the stream.
+      if (config.ai !== 'mock') {
+        sttBytes += chunk.byteLength ?? chunk.length ?? 0;
+        while (sttBytes >= BYTES_PER_SECOND) {
+          try {
+            spend('stt_seconds');
+          } catch (e) {
+            this.pause();
+            if (!capWarned) { capWarned = true; onError(e); }
+            return;
+          }
+          sttBytes -= BYTES_PER_SECOND;
+        }
+      }
       // Stop paying for an open stream when the teacher's mic goes quiet for 15 s.
       clearTimeout(idleTimer);
       idleTimer = setTimeout(() => this.pause(), 15000);

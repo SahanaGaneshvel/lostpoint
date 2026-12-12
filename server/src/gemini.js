@@ -2,6 +2,7 @@
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { config } from './config.js';
+import { spend } from './budget.js';
 
 export class PromptError extends Error {
   constructor(code, message) {
@@ -91,6 +92,7 @@ async function getClient() {
 }
 
 async function generateJson(parts) {
+  spend('gemini_calls');
   const ai = await getClient();
   const res = await ai.models.generateContent({
     model: config.geminiModel,
@@ -101,6 +103,7 @@ async function generateJson(parts) {
 }
 
 async function generateText(prompt) {
+  spend('gemini_calls');
   const ai = await getClient();
   const res = await ai.models.generateContent({
     model: config.geminiModel,
