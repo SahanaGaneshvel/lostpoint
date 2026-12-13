@@ -41,11 +41,11 @@ else
   tar -czf "$STAGE.tgz" -C "$STAGE" .
   gcloud compute scp "$STAGE.tgz" "$VM:/tmp/lostpoint.tgz" --zone "$ZONE"
   rm -f "$STAGE.tgz"
-  # Keep server/.env and server/node_modules; replace everything else.
+  # Keep server/.env, server/node_modules and server/tmp (spending-cap counters); replace the rest.
   gcloud compute ssh "$VM" --zone "$ZONE" --command "set -e
 sudo mkdir -p $APP_DIR
 sudo find $APP_DIR -mindepth 1 -maxdepth 1 ! -name server -exec rm -rf {} +
-sudo find $APP_DIR/server -mindepth 1 -maxdepth 1 ! -name .env ! -name node_modules -exec rm -rf {} + 2>/dev/null || true
+sudo find $APP_DIR/server -mindepth 1 -maxdepth 1 ! -name .env ! -name node_modules ! -name tmp -exec rm -rf {} + 2>/dev/null || true
 sudo tar -xzf /tmp/lostpoint.tgz -C $APP_DIR && rm /tmp/lostpoint.tgz
 $REMOTE_STEPS"
 fi
