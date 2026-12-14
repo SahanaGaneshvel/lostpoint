@@ -40,6 +40,10 @@ export const config = {
   // Current Gemini models are served from the 'global' Vertex AI endpoint, not from us-central1.
   geminiModel: isPlaceholder(env.GEMINI_MODEL) ? 'gemini-3.8-flash' : env.GEMINI_MODEL,
   geminiLocation: env.GEMINI_LOCATION || 'global',
+  // Optional Google AI Studio key, used only if Vertex AI refuses (see gemini.js). Never commit it.
+  geminiApiKey: isPlaceholder(env.GEMINI_API_KEY) ? '' : env.GEMINI_API_KEY,
+  // Tried in order when a call fails with a temporary error (see gemini.js withRetries).
+  geminiFallbacks: (env.GEMINI_FALLBACKS ?? 'gemini-3.7-flash,gemini-3.5-flash').split(',').map((s) => s.trim()).filter(Boolean),
   alertThreshold: Number(env.ALERT_THRESHOLD || 0.3),
   // memory | gcp. gcp needs GCP_PROJECT_ID and GCS_BUCKET.
   store: env.STORE || (hasGcp && !isPlaceholder(env.GCS_BUCKET) ? 'gcp' : 'memory'),
@@ -65,3 +69,5 @@ export const config = {
 if (config.isProduction && config.authMode === 'dev') {
   throw new Error('AUTH_MODE=dev is not allowed with NODE_ENV=production');
 }
+
+config.geminiModels = [config.geminiModel, ...config.geminiFallbacks.filter((m) => m !== config.geminiModel)];

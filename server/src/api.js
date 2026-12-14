@@ -75,7 +75,7 @@ export function createApi(io) {
     let slides;
     try {
       const uri = store.pdfUri(live.id);
-      slides = await analyseSlides(uri ? { uri } : { bytes: buf }, pages);
+      slides = await analyseSlides({ uri, bytes: buf }, pages);
     } catch (e) {
       const code = e instanceof PromptError || e instanceof BudgetError ? e.code : 'gemini_failed';
       console.error('[slides]', code, e.message);

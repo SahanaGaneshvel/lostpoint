@@ -167,3 +167,20 @@ test('spending caps: ceilings are fixed in code and block anything above them', 
   assert.equal(canSpend('gemini_calls', 2001), false);
   assert.equal(canSpend('tts_chars', 1000001), false);
 });
+
+test('Gemini calls retry temporary errors across fallback models', async () => {
+  const { withRetries } = await import('../src/gemini.js');
+  const seen = [];
+  const err = (status) => Object.assign(new Error('x'), { status });
+  const out = await withRetries(async (m) => {
+    seen.push(m);
+    if (seen.length < 3) throw err(403);
+    return 'ok';
+  }, { models: ['a', 'b'], baseMs: 1 });
+  assert.equal(out, 'ok');
+  assert.deepEqual(seen, ['a', 'b', 'a']);
+  await assert.rejects(withRetries(async () => { throw err(400); }, { models: ['a'], baseMs: 1 }), /x/);
+  let n = 0;
+  await assert.rejects(withRetries(async () => { n++; throw err(503); }, { models: ['a'], tries: 3, baseMs: 1 }));
+  assert.equal(n, 3);
+});

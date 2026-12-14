@@ -1,4 +1,4 @@
-// Gemini calls (Vertex AI). Prompt text always comes from prompts/*.md (owned by Person B).
+// Gemini calls (Vertex AI, or the Gemini API with an AI Studio key as a fallback). Prompt text always comes from prompts/*.md (owned by Person B).
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { config } from './config.js';
@@ -82,48 +82,96 @@ export function validateRecap(obj) {
   return { title: str(obj.title, 200), text: str(obj.text, 6000), check };
 }
 
-let client = null;
-async function getClient() {
-  if (!client) {
+// Two ways to reach Gemini, tried in this order:
+//  1. Vertex AI with the VM's service account (no key; preferred).
+//  2. The Gemini API with a Google AI Studio key (GEMINI_API_KEY in server/.env on the VM only),
+//     used when Vertex refuses the project, e.g. 403 "requires an eligible paid billing account",
+//     which Google returns for free-trial billing accounts. After such a refusal Vertex is skipped
+//     for 10 minutes so students don't wait for doomed retries.
+const clients = {};
+async function getClient(backend) {
+  if (!clients[backend]) {
     const { GoogleGenAI } = await import('@google/genai');
-    client = new GoogleGenAI({ vertexai: true, project: config.projectId, location: config.geminiLocation });
+    clients[backend] = backend === 'vertex'
+      ? new GoogleGenAI({ vertexai: true, project: config.projectId, location: config.geminiLocation })
+      : new GoogleGenAI({ apiKey: config.geminiApiKey });
   }
-  return client;
+  return clients[backend];
+}
+let vertexPausedUntil = 0;
+
+// Free-trial projects get Gemini on a best-effort basis: identical requests sometimes fail with
+// 403 "requires an eligible paid billing account", 429 or 5xx, then succeed later (measured
+// 14 Dec 2026). So each call tries the main model and its fallbacks, with short pauses.
+// Only one call is counted against the spending cap.
+const RETRYABLE = new Set([403, 408, 429, 500, 502, 503, 504]);
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+export async function withRetries(attempt, { models, tries = 6, baseMs = 800 } = {}) {
+  let lastErr;
+  for (let i = 0; i < tries; i++) {
+    const model = models[i % models.length];
+    try {
+      return await attempt(model);
+    } catch (e) {
+      lastErr = e;
+      const status = Number(e?.status ?? e?.code);
+      if (!RETRYABLE.has(status)) throw e;
+      console.warn(`[gemini] ${model} failed with ${status}; attempt ${i + 1} of ${tries}`);
+      if (i < tries - 1) await sleep(baseMs * (i + 1));
+    }
+  }
+  throw lastErr;
+}
+
+/** parts: an array, or a function (backend) => array (a PDF is sent differently to each). */
+async function generate(parts, extraConfig) {
+  spend('gemini_calls');
+  const partsFor = typeof parts === 'function' ? parts : () => parts;
+  const call = async (backend, tries) => {
+    const ai = await getClient(backend);
+    return withRetries((model) => ai.models.generateContent({
+      model,
+      contents: [{ role: 'user', parts: partsFor(backend) }],
+      config: { temperature: 0.3, thinkingConfig: { thinkingLevel: 'low' }, ...extraConfig }
+    }), { models: config.geminiModels, tries });
+  };
+  const hasKey = Boolean(config.geminiApiKey);
+  if (config.projectId && Date.now() >= vertexPausedUntil) {
+    try {
+      return await call('vertex', hasKey ? 2 : 6);
+    } catch (err) {
+      if (!hasKey || Number(err?.status) !== 403) throw err;
+      vertexPausedUntil = Date.now() + 10 * 60 * 1000;
+      console.warn('[gemini] Vertex AI refused this project (403); using the AI Studio key for 10 minutes');
+    }
+  }
+  if (!hasKey) throw Object.assign(new Error('Gemini is not available: Vertex AI refused and no GEMINI_API_KEY is set.'), { status: 403 });
+  return call('studio', 6);
 }
 
 async function generateJson(parts) {
-  spend('gemini_calls');
-  const ai = await getClient();
-  const res = await ai.models.generateContent({
-    model: config.geminiModel,
-    contents: [{ role: 'user', parts }],
-    config: { responseMimeType: 'application/json', temperature: 0.3, thinkingConfig: { thinkingLevel: 'low' } }
-  });
+  const res = await generate(parts, { responseMimeType: 'application/json' });
   return parseJsonReply(res.text);
 }
 
 async function generateText(prompt) {
-  spend('gemini_calls');
-  const ai = await getClient();
-  const res = await ai.models.generateContent({
-    model: config.geminiModel,
-    contents: [{ role: 'user', parts: [{ text: prompt }] }],
-    config: { temperature: 0.3, thinkingConfig: { thinkingLevel: 'low' } }
-  });
+  const res = await generate([{ text: prompt }], {});
   return (res.text || '').trim();
 }
 
 /**
- * One Gemini call for the whole PDF. pdf = { uri } (gs://) or { bytes } (Buffer).
+ * One Gemini call for the whole PDF. pdf = { uri?: gs:// URI, bytes: Buffer }.
  * Returns validated slide records.
  */
 export async function analyseSlides(pdf, totalPages) {
   if (config.ai === 'mock') return mockSlides(totalPages);
   const prompt = await loadPrompt('slide_analysis', { total_slides: totalPages || 'an unknown number of' });
-  const filePart = pdf.uri
+  // Vertex can read the PDF straight from Cloud Storage; the AI Studio API needs the bytes.
+  const filePart = (backend) => (backend === 'vertex' && pdf.uri
     ? { fileData: { fileUri: pdf.uri, mimeType: 'application/pdf' } }
-    : { inlineData: { data: pdf.bytes.toString('base64'), mimeType: 'application/pdf' } };
-  return validateSlideAnalysis(await generateJson([filePart, { text: prompt }]));
+    : { inlineData: { data: pdf.bytes.toString('base64'), mimeType: 'application/pdf' } });
+  return validateSlideAnalysis(await generateJson((backend) => [filePart(backend), { text: prompt }]));
 }
 
 /** One recap for (slide, language, mode). */
