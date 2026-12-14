@@ -1,10 +1,10 @@
-// Firebase web config (public, safe to commit). Person B copies it from the Firebase console:
-// Project settings -> Your apps -> Web app -> SDK setup and configuration -> Config.
-// While this is null the pages run in local dev mode (the server must have AUTH_MODE=dev).
-export const firebaseConfig = null;
-// export const firebaseConfig = {
-//   apiKey: '...',
-//   authDomain: '<project>.firebaseapp.com',
-//   projectId: '<project>',
-//   appId: '...'
-// };
+// For Firebase JS SDK v7.20.0 and later, measurementId is optional
+export const firebaseConfig = {
+  apiKey: "REMOVED",
+  authDomain: "lostpoint-6f828.firebaseapp.com",
+  projectId: "lostpoint-6f828",
+  storageBucket: "lostpoint-6f828.firebasestorage.app",
+  messagingSenderId: "107908498299",
+  appId: "1:107908498299:web:7f1d0c2e7fd233ae7ff3de",
+  measurementId: "G-F1G5WK2LZX"
+};
