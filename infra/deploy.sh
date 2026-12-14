@@ -30,7 +30,7 @@ sudo chown -R lostpoint:lostpoint $APP_DIR
 cd $APP_DIR/server && sudo -u lostpoint npm ci --omit=dev --no-audit --no-fund
 sudo cp $APP_DIR/infra/Caddyfile /etc/caddy/Caddyfile && sudo systemctl reload caddy
 sudo -u lostpoint bash -lc 'cd $APP_DIR && (pm2 reload infra/ecosystem.config.cjs --update-env || pm2 start infra/ecosystem.config.cjs) && pm2 save'
-n=0; until curl -fs localhost:8080/api/health; do n=\$((n+1)); if [ \$n -ge 20 ]; then echo "health check failed after 20 s"; exit 1; fi; sleep 1; done; echo"
+n=0; until curl -fs localhost:8080/api/health; do n=\$((n+1)); if [ \$n -ge 20 ]; then echo 'health check failed after 20 s'; exit 1; fi; sleep 1; done; echo"
 
 if [ -n "${RSYNC_HOST:-}" ]; then
   echo "==> rsync to $RSYNC_HOST"
