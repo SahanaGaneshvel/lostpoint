@@ -10,8 +10,7 @@ Built for the **Smart Education** theme of the Digital Campus on Google Cloud Ha
 
 | Path | What is in it | Owner |
 |---|---|---|
-| `AGENTS.md` | Rules for every AI agent (Claude Code, Codex) | both |
-| `CLAUDE.md` | Loads AGENTS.md for Claude Code | A |
+| `AGENTS.md` | Working rules for the team | both |
 | `docs/OVERVIEW.md` | Problem, users, features, scoring, pitch | both |
 | `docs/ARCHITECTURE.md` | Components, data flows, VM setup | A |
 | `docs/CONTRACTS.md` | Events, API, data layout, prompt and string formats | A + B agree |

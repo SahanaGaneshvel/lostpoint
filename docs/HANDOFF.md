@@ -1,12 +1,12 @@
 # LostPoint — handoff log
 
-Every agent (Claude Code or Codex) appends one entry at the end of every session.
+Each person appends one entry at the end of every session.
 Newest entry at the top. Keep it short; the next agent reads this first.
 
 ## Template
 
 ```
-### YYYY-MM-DD HH:MM IST — [claude] or [codex] — branch name
+### YYYY-MM-DD HH:MM IST — A or B — branch name
 Done:
 - ...
 Changed files:
@@ -22,7 +22,7 @@ Known issues:
 
 ---
 
-### 2026-12-10 15:11 IST — [claude] — a/day1-skeleton
+### 2026-12-10 15:11 IST — A — a/day1-skeleton
 Done:
 - A1–A11 built ahead of schedule (Person A asked to go as fast as possible).
 - Server: sessions, class codes, join with token checks, slide sync, taps (60 s rule, latest tap
@@ -68,7 +68,7 @@ Known issues:
 
 ### 2026-12-10 — setup — main
 Done:
-- Starter docs created: AGENTS.md, CLAUDE.md, README.md, docs/*.
+- Starter docs created: AGENTS.md, README.md, docs/*.
 Next:
 - A: tasks A1–A3. B: tasks B1–B2 (see docs/TASKS.md).
 Requests for the other person:

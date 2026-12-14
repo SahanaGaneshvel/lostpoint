@@ -1,7 +1,7 @@
 # AGENTS.md — rules for every AI coding agent on LostPoint
 
 This file is the single source of truth for how AI agents work in this repo.
-Claude Code reads it through `CLAUDE.md`. Codex reads it directly.
+Every coding assistant used on the project reads it directly.
 If a rule here conflicts with a chat instruction, stop and ask the human.
 
 ## 1. The project in one paragraph
@@ -19,8 +19,8 @@ Read `docs/OVERVIEW.md` and `docs/ARCHITECTURE.md` before any work.
 
 | Owner | Human | Agent | Owns these paths |
 |---|---|---|---|
-| A | Person A | Claude Code | `server/`, `web/`, `infra/`, `test/load/`, `docs/ARCHITECTURE.md`, `docs/CONTRACTS.md` (with B's agreement) |
-| B | Person B | Codex / ChatGPT | `prompts/`, `content/`, `docs/SCREEN_SPEC.md`, `test/checklists/`, `pitch/` |
+| A | Person A | AI assistant | `server/`, `web/`, `infra/`, `test/load/`, `docs/ARCHITECTURE.md`, `docs/CONTRACTS.md` (with B's agreement) |
+| B | Person B | AI assistant | `prompts/`, `content/`, `docs/SCREEN_SPEC.md`, `test/checklists/`, `pitch/` |
 | Both | both | both | `docs/TASKS.md`, `docs/HANDOFF.md`, `docs/DECISIONS.md`, `README.md` |
 
 Rules:
@@ -29,18 +29,18 @@ Rules:
 - `docs/CONTRACTS.md` is the interface between A and B. Never change it silently:
   bump its version line, add a line to `docs/DECISIONS.md`, and note it in `docs/HANDOFF.md`.
 
-## 3. Git workflow (keeps Claude Code and Codex from overwriting each other)
+## 3. Git workflow (keeps the two people from overwriting each other)
 
 1. **Start of every session**
    - `git checkout main && git pull --rebase origin main`
    - Read `docs/HANDOFF.md` (latest entries first) and `docs/TASKS.md`.
-   - Create or switch to your branch: `a/<short-topic>` for Claude Code,
-     `b/<short-topic>` for Codex. Example: `a/socket-server`, `b/recap-prompts`.
+   - Create or switch to your branch: `a/<short-topic>` for Person A,
+     `b/<short-topic>` for Person B. Example: `a/socket-server`, `b/recap-prompts`.
 2. **While working**
    - Small commits, one logical change each.
-   - Commit message format: `[claude] <type>(<area>): <what>` or `[codex] <type>(<area>): <what>`.
+   - Commit message format: `<type>(<area>): <what>`.
      Types: `feat`, `fix`, `docs`, `chore`, `test`, `refactor`.
-     Example: `[claude] feat(server): count lost taps per slide`.
+     Example: `feat(server): count lost taps per slide`.
    - Never commit secrets, `.env`, service-account keys or `node_modules/`.
 3. **End of every session**
    - `git pull --rebase origin main`, fix conflicts, run the checks in section 5.

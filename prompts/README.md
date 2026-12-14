@@ -7,4 +7,4 @@ Gemini prompt files loaded by the server. Format rules are in `docs/CONTRACTS.md
   output is JSON with title, text and a 3-question check.
 
 Test every change in Google AI Studio with the sample PDF before pushing.
-Write the commit message as `[codex] docs(prompts): ...`.
+Write the commit message as `docs(prompts): ...`.
