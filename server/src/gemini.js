@@ -94,7 +94,7 @@ async function getClient(backend) {
     const { GoogleGenAI } = await import('@google/genai');
     clients[backend] = backend === 'vertex'
       ? new GoogleGenAI({ vertexai: true, project: config.projectId, location: config.geminiLocation })
-      : new GoogleGenAI({ apiKey: config.geminiApiKey });
+      : new GoogleGenAI({ apiKey: config.geminiApiKey, apiVersion: 'v1beta' });
   }
   return clients[backend];
 }
@@ -134,12 +134,12 @@ async function generate(parts, extraConfig) {
       model,
       contents: [{ role: 'user', parts: partsFor(backend) }],
       config: { temperature: 0.3, thinkingConfig: { thinkingLevel: 'low' }, ...extraConfig }
-    }), { models: config.geminiModels, tries });
+    }), { models: backend === 'vertex' ? config.geminiModels : config.geminiStudioModels, tries });
   };
   const hasKey = Boolean(config.geminiApiKey);
   if (config.projectId && Date.now() >= vertexPausedUntil) {
     try {
-      return await call('vertex', hasKey ? 2 : 6);
+      return await call('vertex', hasKey ? config.geminiModels.length : 6);
     } catch (err) {
       if (!hasKey || Number(err?.status) !== 403) throw err;
       vertexPausedUntil = Date.now() + 10 * 60 * 1000;

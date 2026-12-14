@@ -42,6 +42,8 @@ export const config = {
   geminiLocation: env.GEMINI_LOCATION || 'global',
   // Optional Google AI Studio key, used only if Vertex AI refuses (see gemini.js). Never commit it.
   geminiApiKey: isPlaceholder(env.GEMINI_API_KEY) ? '' : env.GEMINI_API_KEY,
+  // Free-tier models that answered on 14 Dec 2026 (the bigger 3.x Flash models returned 503 'high demand').
+  geminiStudioModels: (env.GEMINI_STUDIO_MODELS ?? 'gemini-flash-latest,gemini-3.5-flash-lite,gemini-3.1-flash-lite,gemini-3.8-flash').split(',').map((s) => s.trim()).filter(Boolean),
   // Tried in order when a call fails with a temporary error (see gemini.js withRetries).
   geminiFallbacks: (env.GEMINI_FALLBACKS ?? 'gemini-3.7-flash,gemini-3.5-flash').split(',').map((s) => s.trim()).filter(Boolean),
   alertThreshold: Number(env.ALERT_THRESHOLD || 0.3),
