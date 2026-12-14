@@ -7,3 +7,5 @@ npm-debug.log*
 coverage/
 tmp/
 web/dist/
+
+.env.local
