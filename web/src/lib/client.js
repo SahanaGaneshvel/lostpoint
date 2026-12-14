@@ -5,7 +5,8 @@ import workletUrl from './pcm-worklet.js?worker&url';
 
 /* -------------------------------------------------------------------- auth */
 
-export const devMode = !firebaseConfig;
+// Local testing without Firebase: build with VITE_AUTH_MODE=dev (the server must also run AUTH_MODE=dev).
+export const devMode = !firebaseConfig || import.meta.env.VITE_AUTH_MODE === 'dev';
 let fb = null;
 
 async function firebaseAuth() {

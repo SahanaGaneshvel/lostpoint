@@ -363,7 +363,7 @@ function Lobby({ sess, present, online, onSignOut, onUploaded }) {
     } catch (e) {
       const map = {
         prompt_missing: 'teacher.errPromptMissing', bad_json: 'teacher.errGemini', gemini_failed: 'teacher.errGemini',
-        too_large: 'teacher.errTooLarge', bad_pdf: 'teacher.errBadPdf', offline: 'error.offline'
+        too_large: 'teacher.errTooLarge', budget_exceeded: 'teacher.errBudget', bad_pdf: 'teacher.errBadPdf', offline: 'error.offline'
       };
       setStatus('');
       setErr(t(map[e.code] || 'error.generic'));
@@ -389,7 +389,7 @@ function Lobby({ sess, present, online, onSignOut, onUploaded }) {
               <p className="muted">{t('teacher.scan')}</p>
               <p className="join-url">{t('teacher.joinAt')} <a href={url} target="_blank" rel="noreferrer">{url.replace(/^https?:\/\//, '')}</a></p>
               <motion.p className="joined" key={present} initial={{ scale: 0.9, opacity: 0.4 }} animate={{ scale: 1, opacity: 1 }} role="status">
-                <span className="joined-dot" aria-hidden="true" />{t('teacher.studentsWaiting', { n: present })}
+                <span className="joined-dot" aria-hidden="true" />{present === 1 ? t('teacher.studentsWaitingOne') : t('teacher.studentsWaiting', { n: present })}
               </motion.p>
             </div>
           </div>
@@ -397,6 +397,7 @@ function Lobby({ sess, present, online, onSignOut, onUploaded }) {
 
         <section className="upload-panel" aria-labelledby="upload-h">
           <h2 id="upload-h" className="title-l">{t('teacher.uploadHeading')}</h2>
+          <p className="muted upload-sub">{t('teacher.lobbyHint')}</p>
           <motion.label
             htmlFor="pdf-input" className={`drop ${drag ? 'drag' : ''} ${busy ? 'busy' : ''}`}
             animate={{ scale: drag ? 1.02 : 1 }} transition={spring}

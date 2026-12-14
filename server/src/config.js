@@ -37,7 +37,9 @@ export const config = {
   region: env.GCP_REGION || 'us-central1',
   bucket: isPlaceholder(env.GCS_BUCKET) ? '' : env.GCS_BUCKET,
   bqDataset: env.BQ_DATASET || 'lostpoint',
-  geminiModel: isPlaceholder(env.GEMINI_MODEL) ? 'gemini-2.5-flash' : env.GEMINI_MODEL,
+  // Current Gemini models are served from the 'global' Vertex AI endpoint, not from us-central1.
+  geminiModel: isPlaceholder(env.GEMINI_MODEL) ? 'gemini-3.8-flash' : env.GEMINI_MODEL,
+  geminiLocation: env.GEMINI_LOCATION || 'global',
   alertThreshold: Number(env.ALERT_THRESHOLD || 0.3),
   // memory | gcp. gcp needs GCP_PROJECT_ID and GCS_BUCKET.
   store: env.STORE || (hasGcp && !isPlaceholder(env.GCS_BUCKET) ? 'gcp' : 'memory'),
@@ -53,6 +55,9 @@ export const config = {
   countsIntervalMs: Number(env.COUNTS_INTERVAL_MS || 5000),
   flushIntervalMs: Number(env.FLUSH_INTERVAL_MS || 30000),
   tapWindowMs: Number(env.TAP_WINDOW_MS || 60000),
+  // Tested 14 Dec 2026 on Indian-accented speech: en-US + latest_long was exact; en-IN default garbled it.
+  sttLanguage: env.STT_LANGUAGE || 'en-US',
+  sttModel: env.STT_MODEL || 'latest_long',
   sttRestartMs: Number(env.STT_RESTART_MS || 270000),
   isProduction: env.NODE_ENV === 'production'
 };

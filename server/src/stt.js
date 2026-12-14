@@ -42,7 +42,8 @@ export function createCaptionStream({ phrases = [], onCaption, onError = () => {
       config: {
         encoding: 'LINEAR16',
         sampleRateHertz: 16000,
-        languageCode: 'en-IN',
+        languageCode: config.sttLanguage,
+        model: config.sttModel,
         enableAutomaticPunctuation: true,
         speechContexts: phrases.length ? [{ phrases: phrases.slice(0, 500), boost: 10 }] : []
       },

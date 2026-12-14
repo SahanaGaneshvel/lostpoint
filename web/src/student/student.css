@@ -49,6 +49,7 @@
 
 /* ------------------------------------------------------------------ live */
 .live-top {
+  background: color-mix(in srgb, var(--bg) 96%, transparent);
   position: sticky; top: 0; z-index: 30; display: flex; align-items: center; gap: 10px;
   padding: max(10px, env(safe-area-inset-top)) 16px 10px; border-bottom: 1px solid var(--line);
 }

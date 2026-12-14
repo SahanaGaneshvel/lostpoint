@@ -86,7 +86,7 @@ let client = null;
 async function getClient() {
   if (!client) {
     const { GoogleGenAI } = await import('@google/genai');
-    client = new GoogleGenAI({ vertexai: true, project: config.projectId, location: config.region });
+    client = new GoogleGenAI({ vertexai: true, project: config.projectId, location: config.geminiLocation });
   }
   return client;
 }
@@ -97,7 +97,7 @@ async function generateJson(parts) {
   const res = await ai.models.generateContent({
     model: config.geminiModel,
     contents: [{ role: 'user', parts }],
-    config: { responseMimeType: 'application/json', temperature: 0.3 }
+    config: { responseMimeType: 'application/json', temperature: 0.3, thinkingConfig: { thinkingLevel: 'low' } }
   });
   return parseJsonReply(res.text);
 }
@@ -108,7 +108,7 @@ async function generateText(prompt) {
   const res = await ai.models.generateContent({
     model: config.geminiModel,
     contents: [{ role: 'user', parts: [{ text: prompt }] }],
-    config: { temperature: 0.3 }
+    config: { temperature: 0.3, thinkingConfig: { thinkingLevel: 'low' } }
   });
   return (res.text || '').trim();
 }
@@ -119,7 +119,7 @@ async function generateText(prompt) {
  */
 export async function analyseSlides(pdf, totalPages) {
   if (config.ai === 'mock') return mockSlides(totalPages);
-  const prompt = await loadPrompt('slide_analysis', { total_slides: totalPages || '' });
+  const prompt = await loadPrompt('slide_analysis', { total_slides: totalPages || 'an unknown number of' });
   const filePart = pdf.uri
     ? { fileData: { fileUri: pdf.uri, mimeType: 'application/pdf' } }
     : { inlineData: { data: pdf.bytes.toString('base64'), mimeType: 'application/pdf' } };
@@ -158,7 +158,7 @@ function mockSlides(n) {
     slide: i + 1,
     title: `[mock] Slide ${i + 1}`,
     summary: `[mock] Placeholder summary for slide ${i + 1}. Set AI_MODE=real for Gemini output.`,
-    keyTerms: ['LostPoint'],
+    keyTerms: ['mock'],
     diagramDescription: i % 2 ? `[mock] Placeholder diagram description for slide ${i + 1}.` : null
   }));
 }

@@ -39,7 +39,7 @@ export function useStrings() {
   return useContext(StringsContext);
 }
 
-/** Sets document.title as "<page> · LostPoint". */
+/** Sets document.title as "<page> · Raise". */
 export function usePageTitle(key) {
   const { t } = useStrings();
   useEffect(() => {

@@ -196,3 +196,22 @@ html.lp-contrast .alert-toast { background: #000; border: 2px solid #ff6b6b; }
 .top-bar i { display: block; height: 100%; background: var(--lost); border-radius: inherit; }
 
 .present .toast-wrap { top: 80px; }
+.upload-sub { margin: -8px 0 4px; }
+
+/* ---------------------------------------------------------------- phones */
+.join-panel, .upload-panel { min-width: 0; }
+@media (max-width: 640px) {
+  .t-top { padding: 10px 14px; gap: 10px; }
+  .t-top .logo-text, .t-top .dm-label { display: none; }
+  .t-top .btn.small { padding-inline: 12px; }
+  .lobby-main { padding: 20px 14px; gap: 20px; }
+  .join-panel { padding: 20px; gap: 18px; }
+  .big-code { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; font-size: clamp(1.75rem, 11vw, 3rem); }
+  .big-code span { min-width: 0; border-radius: 12px; }
+  .join-row { gap: 16px; }
+  .qr { width: 132px; height: 132px; }
+  .drop { min-height: 220px; }
+  .present-main { padding: 12px 12px 20px; gap: 14px; }
+  .stage-frame { border-radius: 14px; }
+  .create-card { padding: 24px; }
+}

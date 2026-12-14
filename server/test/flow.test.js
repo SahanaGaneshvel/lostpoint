@@ -121,13 +121,14 @@ test('full lecture flow', async () => {
   s1.emit('slide_change', { slide: 3 }); // students may not change slides
   assert.equal((await once(s1, 'error')).code, 'forbidden');
 
-  // Taps with acks; second identical tap is rate-limited.
+  // Taps with acks; second identical tap is rate-limited. Listen for the alert first so it can't be missed.
+  const alertP = once(teacher, 'alert');
   assert.deepEqual(await s1.emitWithAck('tap_lost', { slide: 2 }), { ok: true });
   assert.deepEqual(await s1.emitWithAck('tap_lost', { slide: 2 }), { ok: false });
   assert.deepEqual(await s2.emitWithAck('tap_got_it', { slide: 2 }), { ok: true });
 
   // Counts arrive every interval; 1 of 2 lost = 50% => alert.
-  const alert = await once(teacher, 'alert');
+  const alert = await alertP;
   assert.deepEqual({ slide: alert.slide, lostPct: alert.lostPct }, { slide: 2, lostPct: 0.5 });
   let counts;
   do counts = await once(teacher, 'counts'); while (counts.slide !== 2);

@@ -30,26 +30,26 @@ export function Screen({ children, className = '', as = 'section', ...rest }) {
 }
 
 export function Logo({ label }) {
+  // A raised hand: the quiet "I didn't get that" every student knows. It waves once on load.
   return (
     <span className="logo">
       <svg className="logo-mark" viewBox="0 0 64 64" aria-hidden="true">
-        <defs>
-          <linearGradient id="lpg" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0" stopColor="#FF8A3D" />
-            <stop offset="1" stopColor="#F0441B" />
-          </linearGradient>
-        </defs>
-        <rect width="64" height="64" rx="18" fill="url(#lpg)" />
-        <circle cx="32" cy="32" r="9" fill="#fff" />
-        <motion.circle
-          cx="32" cy="32" r="18" fill="none" stroke="#fff" strokeWidth="3"
-          initial={{ opacity: 0.6, scale: 0.85 }}
-          animate={{ opacity: [0.6, 0.15, 0.6], scale: [0.85, 1.05, 0.85] }}
-          transition={{ duration: 3, repeat: Infinity, ease: 'easeInOut' }}
-          style={{ transformOrigin: '32px 32px' }}
-        />
+        <rect width="64" height="64" rx="15" fill="#F0561D" />
+        <motion.g
+          fill="#fff"
+          initial={{ rotate: -10 }}
+          animate={{ rotate: [-10, -22, -2, -14, -10] }}
+          transition={{ duration: 1.1, delay: 0.3, ease: 'easeInOut' }}
+          style={{ transformOrigin: '32px 50px' }}
+        >
+          <rect x="19.5" y="13" width="7.6" height="26" rx="3.8" />
+          <rect x="28.4" y="8" width="7.6" height="30" rx="3.8" />
+          <rect x="37.3" y="11" width="7.6" height="27" rx="3.8" />
+          <rect x="46.2" y="18" width="7" height="21" rx="3.5" />
+          <path d="M19.5 30 H53.2 V41 C53.2 50.5 46 57 37 57 H34 C28 57 24.5 54.5 21.5 50 L11.5 36.5 C10 34.4 10.6 31.6 12.8 30.4 C14.7 29.4 17 29.9 18.3 31.6 L19.5 33.2 Z" />
+        </motion.g>
       </svg>
-      {label}
+      <span className="logo-text">{label}</span>
     </span>
   );
 }
@@ -125,10 +125,10 @@ export function DisplayMenu({ hint }) {
   return (
     <div className="dm" ref={ref}>
       <button
-        ref={btn} type="button" className="btn tinted small" aria-expanded={open} aria-controls={panelId}
+        ref={btn} type="button" className="btn tinted small" aria-expanded={open} aria-controls={panelId} aria-label={t('a11y.menu')}
         onClick={() => setOpen((o) => !o)}
       >
-        <Icon name="sliders" /> {t('a11y.menu')}
+        <Icon name="sliders" /> <span className="dm-label">{t('a11y.menu')}</span>
       </button>
       <AnimatePresence>
         {open && (

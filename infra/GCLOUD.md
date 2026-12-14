@@ -84,7 +84,8 @@ GCP_PROJECT_ID=your-project-id
 GCP_REGION=us-central1
 GCS_BUCKET=your-project-id-lostpoint
 BQ_DATASET=lostpoint
-GEMINI_MODEL=gemini-2.5-flash
+GEMINI_MODEL=gemini-3.8-flash
+GEMINI_LOCATION=global
 ALERT_THRESHOLD=0.3
 ```
 
