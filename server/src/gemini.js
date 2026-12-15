@@ -192,6 +192,27 @@ export async function analyseSlides(pdf, totalPages) {
   return validateSlideAnalysis(await generateJson((backend) => [filePart(backend), { text: prompt }]));
 }
 
+/**
+ * Reads one board page (a PNG snapshot of what the teacher drew) and returns a slide record,
+ * so a board page gets the same title, description and key terms as an uploaded slide.
+ * transcript = what the teacher said while on this page (helps read handwriting).
+ */
+export async function analyseBoardPage({ png, page, transcript }) {
+  if (config.ai === 'mock') {
+    return {
+      slide: page,
+      title: `[mock] Board page ${page}`,
+      summary: `[mock] Placeholder description of board page ${page}. Set AI_MODE=real for Gemini output.`,
+      keyTerms: ['mock'],
+      diagramDescription: `[mock] The teacher's drawing on page ${page}.`
+    };
+  }
+  const prompt = await loadPrompt('board_page', { page, transcript: transcript ? transcript.slice(-6000) : '(no captions yet)' });
+  const obj = await generateJson([{ inlineData: { data: png.toString('base64'), mimeType: 'image/png' } }, { text: prompt }]);
+  const [rec] = validateSlideAnalysis({ slides: [{ ...obj, slide: page }] });
+  return { ...rec, slide: page };
+}
+
 /** One recap for (slide, language, mode). */
 export async function makeRecap({ slideText, transcript, language, mode }) {
   if (config.ai === 'mock') {

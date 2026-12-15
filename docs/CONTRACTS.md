@@ -21,13 +21,20 @@ ID token in `auth: { token }` when connecting.
 | `catch_me_up` | student | `{}` → acknowledged with `{ summary: string }` |
 | `question` | student | `{ slide: number, text: string }` (max 200 characters) |
 | `end_session` | teacher | `{}` |
+| `board_draw` | teacher (board class) | `{ page, stroke: Stroke }`; a chunk with an existing `id` adds points to that stroke |
+| `board_undo` / `board_clear` | teacher (board class) | `{ page }` |
+| `board_add_page` | teacher (board class) | `{}` → ack `{ ok, page, totalSlides }`; everyone moves to the new page |
+| `board_get` | teacher (board class) | `{ page }` → ack `{ page, strokes: Stroke[] }` |
 
 ### Server → client
 
 | Event | Sent to | Payload |
 |---|---|---|
-| `session_state` | the joiner; again to the whole class after slides are uploaded | `{ sessionId, title, slide, totalSlides, slideData: SlideData, pdfUrl: string \| null }` |
-| `slide_changed` | all students | `{ slide, slideData: SlideData }` |
+| `session_state` | the joiner; again to the whole class after slides are uploaded, a board is started or a page is added | `{ sessionId, title, slide, totalSlides, slideData: SlideData, pdfUrl: string \| null, slideTitles, board: "white" \| "black" \| null, boardPage: { page, strokes } \| null }` |
+| `slide_changed` | all students | `{ slide, slideData: SlideData, boardPage? }` |
+| `slide_info` | all | `{ slide, slideData, slideTitles }` when a board page has been described |
+| `board_draw` | students | `{ page, stroke }` (live chunks) |
+| `board_page` | students | `{ page, strokes }` after undo or clear |
 | `counts` | teacher | `{ slide, lost, gotIt, present }` every 5 s |
 | `alert` | teacher | `{ slide, lostPct, title }` when lost / present ≥ 0.3 (tunable) |
 | `caption` | students with captions on, and the teacher | `{ slide, text, isFinal: boolean }` |
@@ -36,6 +43,9 @@ ID token in `auth: { token }` when connecting.
 | `error` | the sender | `{ code: string, message: string }` |
 
 `SlideData` = `{ title: string, summary: string, keyTerms: string[], diagramDescription: string | null }`
+
+`Stroke` = `{ id: string, c: "#rrggbb", w: number, e: boolean (eraser), p: number[] }`. Coordinates
+`p` are `[x0, y0, x1, y1, ...]` as fractions of a 16:9 board (0..1), `w` is a fraction of the board width.
 
 Rate limit: one tap of each kind per student per slide per 60 s; extra taps are ignored.
 A student's latest tap on a slide counts ("Lost" then "Got it" moves them from lost to got it);
@@ -51,6 +61,8 @@ any "Lost" tap flags the slide for that student's recap. One `question` per stud
 | `GET /api/health` | anyone | `{ ok: true }` |
 | `POST /api/sessions` | teacher | `{ title }` → `{ sessionId, sessionCode }` |
 | `POST /api/sessions/:id/slides` | teacher | multipart: `pdf` file (max 20 MB) + optional `pages` (page count from PDF.js) → `{ totalSlides }` after Gemini analysis. Errors: 400 `bad_pdf`, 413 `too_large`, 503 `prompt_missing`, 502 `bad_json` / `gemini_failed` |
+| `POST /api/sessions/:id/board` | teacher | `{ color: "white" \| "black" }` → `{ totalSlides: 1, board }`. A class without slides becomes a board class; 409 `has_slides` if slides were uploaded (and slides cannot be uploaded into a board class: 409 `has_board`) |
+| `POST /api/sessions/:id/board/:page/describe` | teacher | multipart: `image` (PNG of the page) → `{ slide, title }` after Gemini (`prompts/board_page.md`); the page is stored as a slide record and `slide_info` is broadcast |
 | `GET /api/sessions/:id/pdf` | signed-in user | the PDF (for PDF.js on student phones) |
 | `POST /api/sessions/:id/end` | teacher | → `{ ok: true }`, starts the after-class job |
 | `GET /api/sessions/:id/recap` | student | → `{ status: "pending" \| "ready", lang?, items: [{ slide, title, text, check: [{ q, a }], audioUrl? }] }` |
@@ -110,6 +122,10 @@ Keys use `area.name`. A adds a key in English with a `TODO` value and notes it i
 B fills in the wording and translations.
 
 ## Changelog
+
+- **1.2 (15 Dec 2026):** additive. Board classes: `board_*` events, `slide_info`, `board` and
+  `boardPage` in `session_state`, the two `/board` routes, `prompts/board_page.md`. Board
+  strokes are saved as `boards/{sessionId}.json` (Cloud Storage) with each flush.
 
 - **1.1 (10 Dec 2026, A, approved by Person A in chat):** all additive. `pdfUrl` in `session_state`
   and `GET /api/sessions/:id/pdf` (students need the slides); `title` in `SlideData`; tap acks;

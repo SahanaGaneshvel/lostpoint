@@ -10,6 +10,7 @@ import {
 import {
   AnimatedNumber, DisplayMenu, Icon, LivePill, Logo, RevealHeading, Screen, SlideCanvas, spring, softSpring
 } from '../ui/components.jsx';
+import { BOARD_THEMES, BoardEditor, PEN_SIZES, boardPng } from '../ui/board.jsx';
 
 const SESSION_KEY = 'lp.teacherSession';
 // The teacher decides when the class starts; remembered per session so a refresh mid-class stays in the presenter.
@@ -23,7 +24,11 @@ export default function TeacherApp() {
   const [user, setUser] = useState(null);
   const [error, setError] = useState('');
   const [sess, setSess] = useState(null); // {sessionId, code, title}
-  const [state, setState] = useState({ slide: 1, totalSlides: 0, slideData: null });
+  const [state, setState] = useState({ slide: 1, totalSlides: 0, slideData: null, board: null });
+  // Board classes: page number -> strokes. Arrays are drawn into in place; setBoardPages is for new pages.
+  const [boardPages, setBoardPages] = useState({});
+  const [boardVer, setBoardVer] = useState(0);
+  const [ending, setEnding] = useState(false);
   const [pdf, setPdf] = useState(null);
   const [online, setOnline] = useState(true);
   const [counts, setCounts] = useState({ lost: 0, gotIt: 0, present: 0 });
@@ -56,7 +61,11 @@ export default function TeacherApp() {
     s.on('session_state', (st) => {
       setSess((p) => (p ? { ...p, title: st.title } : p));
       slideRef.current = st.slide;
-      setState({ slide: st.slide, totalSlides: st.totalSlides, slideData: st.slideData });
+      setState({ slide: st.slide, totalSlides: st.totalSlides, slideData: st.slideData, board: st.board || null });
+      if (st.boardPage) {
+        setBoardPages((pages) => ({ ...pages, [st.boardPage.page]: st.boardPage.strokes }));
+        setBoardVer((v) => v + 1);
+      }
       if (st.slideTitles?.length) setTitles(Object.fromEntries(st.slideTitles.map((x) => [x.slide, x.title])));
       if (st.totalSlides && st.pdfUrl && st.pdfUrl !== pdfUrlRef.current) {
         pdfUrlRef.current = st.pdfUrl;
@@ -67,6 +76,10 @@ export default function TeacherApp() {
     s.on('counts', (c) => {
       setHistory((h) => ({ ...h, [c.slide]: { lost: c.lost, gotIt: c.gotIt } }));
       setCounts((prev) => (c.slide === slideRef.current ? c : { ...prev, present: c.present }));
+    });
+    s.on('slide_info', ({ slide, slideData, slideTitles }) => {
+      if (slideTitles?.length) setTitles(Object.fromEntries(slideTitles.map((x) => [x.slide, x.title])));
+      setState((p) => (p.slide === slide ? { ...p, slideData } : p));
     });
     s.on('alert', (a) => setAlert({ ...a, id: Date.now() }));
     s.on('caption', ({ text }) => setCaption(text));
@@ -139,6 +152,8 @@ export default function TeacherApp() {
     const res = await api('teacher', 'POST', '/api/sessions', { title });
     setHistory({});
     setQuestions([]);
+    setBoardPages({});
+    setEnding(false);
     setPdf(null);
     pdfUrlRef.current = null;
     join({ sessionId: res.sessionId, code: res.sessionCode, title });
@@ -146,13 +161,30 @@ export default function TeacherApp() {
 
   const stateRef = useRef(state);
   const historyRef = useRef(history);
+  const boardPagesRef = useRef(boardPages);
+  const describeRef = useRef(null);
   useEffect(() => { stateRef.current = state; }, [state]);
   useEffect(() => { historyRef.current = history; }, [history]);
+  useEffect(() => { boardPagesRef.current = boardPages; }, [boardPages]);
 
   const goTo = useCallback((n) => {
     const st = stateRef.current;
     const target = Math.min(Math.max(1, n), Math.max(1, st.totalSlides));
     if (target === st.slide) return;
+    if (st.board) {
+      describeRef.current?.(st.slide);
+      if (!boardPagesRef.current[target]) {
+        // Not drawn in this browser (e.g. after a reload): start empty, then fill from the server.
+        const local = [];
+        boardPagesRef.current = { ...boardPagesRef.current, [target]: local };
+        setBoardPages(boardPagesRef.current);
+        socketRef.current?.emitWithAck('board_get', { page: target }).then(({ strokes }) => {
+          if (local.length || !strokes?.length) return;
+          local.push(...strokes);
+          setBoardVer((v) => v + 1);
+        }).catch(() => {});
+      }
+    }
     socketRef.current?.emit('slide_change', { slide: target });
     slideRef.current = target;
     stateRef.current = { ...st, slide: target };
@@ -162,18 +194,94 @@ export default function TeacherApp() {
     setCounts((prev) => ({ ...prev, lost: c.lost, gotIt: c.gotIt }));
   }, []);
 
+  /* ---------------------------------------------------------------- board */
+  // Each page is described by Gemini from a picture of it when the teacher moves on, after a
+  // pause in drawing, and before the class ends, so students get "About this slide" and the
+  // recap job has text for every page.
+  const editsRef = useRef({}); // page -> number of edits
+  const describedRef = useRef({}); // page -> edits count when last described
+  const idleRef = useRef(0);
+  const describe = useCallback(async (page) => {
+    const st = stateRef.current;
+    const s = sessRef.current;
+    const strokes = boardPagesRef.current[page];
+    if (!st.board || !s || !strokes?.length) return;
+    const edits = editsRef.current[page] || 0;
+    if (describedRef.current[page] === edits) return;
+    describedRef.current[page] = edits;
+    try {
+      const form = new FormData();
+      form.append('image', await boardPng(st.board, strokes), `page-${page}.png`);
+      await api('teacher', 'POST', `/api/sessions/${s.sessionId}/board/${page}/describe`, form);
+    } catch {
+      delete describedRef.current[page]; // try again next time
+    }
+  }, []);
+  useEffect(() => { describeRef.current = describe; }, [describe]);
+  const markEdited = useCallback(() => {
+    const page = slideRef.current;
+    editsRef.current[page] = (editsRef.current[page] || 0) + 1;
+    clearTimeout(idleRef.current);
+    idleRef.current = setTimeout(() => describe(page), 20000);
+  }, [describe]);
+  useEffect(() => () => clearTimeout(idleRef.current), []);
+
+  const startBoard = useCallback(async (color) => {
+    const s = sessRef.current;
+    await api('teacher', 'POST', `/api/sessions/${s.sessionId}/board`, { color });
+  }, []);
+  const boardOps = useMemo(() => ({
+    chunk: (stroke) => {
+      socketRef.current?.emit('board_draw', { page: slideRef.current, stroke });
+      sendProjectorBoardRef.current?.();
+    },
+    strokeEnd: () => markEdited(),
+    undo: () => {
+      const page = slideRef.current;
+      const strokes = boardPagesRef.current[page];
+      if (!strokes?.length) return;
+      strokes.pop();
+      socketRef.current?.emit('board_undo', { page });
+      setBoardVer((v) => v + 1);
+      markEdited();
+    },
+    clear: () => {
+      const page = slideRef.current;
+      if (!boardPagesRef.current[page]?.length) return;
+      setBoardPages((pages) => ({ ...pages, [page]: [] }));
+      socketRef.current?.emit('board_clear', { page });
+      setBoardVer((v) => v + 1);
+      markEdited();
+    },
+    addPage: () => {
+      describe(slideRef.current);
+      socketRef.current?.emit('board_add_page', {});
+    }
+  }), [describe, markEdited]);
+
+  const endClass = useCallback(async () => {
+    setEnding(true);
+    if (stateRef.current.board) {
+      clearTimeout(idleRef.current);
+      const pages = Object.keys(boardPagesRef.current).map(Number);
+      await Promise.race([Promise.all(pages.map((p) => describe(p))), new Promise((r) => setTimeout(r, 30000))]);
+    }
+    socketRef.current?.emit('end_session', {});
+  }, [describe]);
+
   /* ----------------------------------------------------- projector window */
   // The projector window (Projector.jsx) shows only the slide; this window keeps the dashboard.
   const chanRef = useRef(null);
   const projRef = useRef({});
-  useEffect(() => { projRef.current = { sess, view, state, pdf, present: counts.present }; });
+  useEffect(() => { projRef.current = { sess, view, state, pdf, present: counts.present, boardPages }; });
+  const sendProjectorBoardRef = useRef(null);
   const sendProjectorState = useCallback(() => {
     const { sess: s, view: v, state: st, present } = projRef.current;
     if (!chanRef.current || !s) return;
     chanRef.current.postMessage({
       type: 'state',
       state: {
-        slide: st.slide, totalSlides: st.totalSlides, started: v === 'present', ended: v === 'ended',
+        slide: st.slide, totalSlides: st.totalSlides, started: v === 'present', ended: v === 'ended', board: st.board,
         code: s.code, title: s.title, joinUrl: `${location.origin}/student/?code=${s.code}`, present
       }
     });
@@ -184,17 +292,24 @@ export default function TeacherApp() {
     const bytes = await doc.getData();
     chanRef.current?.postMessage({ type: 'pdf', key: `${doc.fingerprints?.[0] || ''}:${doc.numPages}`, bytes: bytes.buffer });
   }, []);
+  const sendProjectorBoard = useCallback(() => {
+    const { state: st, boardPages: pages } = projRef.current;
+    if (!chanRef.current || !st?.board) return;
+    chanRef.current.postMessage({ type: 'board', color: st.board, page: st.slide, strokes: pages?.[st.slide] || [] });
+  }, []);
+  useEffect(() => { sendProjectorBoardRef.current = sendProjectorBoard; }, [sendProjectorBoard]);
+  useEffect(() => { sendProjectorBoard(); }, [state.slide, state.board, boardVer, boardPages, sendProjectorBoard]);
   useEffect(() => {
     if (!sess?.sessionId) return undefined;
     const ch = new BroadcastChannel(projectorChannel(sess.sessionId));
     chanRef.current = ch;
     ch.onmessage = (e) => {
       const m = e.data || {};
-      if (m.type === 'hello') { sendProjectorState(); sendProjectorPdf(); }
+      if (m.type === 'hello') { sendProjectorState(); sendProjectorPdf(); sendProjectorBoard(); }
       if (m.type === 'nav' && projRef.current.view === 'present') goTo(stateRef.current.slide + (m.delta || 0));
     };
     return () => { ch.close(); chanRef.current = null; };
-  }, [sess?.sessionId, sendProjectorState, sendProjectorPdf, goTo]);
+  }, [sess?.sessionId, sendProjectorState, sendProjectorPdf, sendProjectorBoard, goTo]);
   useEffect(() => { sendProjectorState(); }, [view, state.slide, state.totalSlides, counts.present, sess?.title, sendProjectorState]);
   useEffect(() => { sendProjectorPdf(); }, [pdf, sendProjectorPdf]);
   const onProjector = useCallback(() => { if (sess) openProjector(sess.sessionId); }, [sess]);
@@ -208,7 +323,7 @@ export default function TeacherApp() {
         {view === 'create' && <Create key="create" user={user} onCreate={onCreate} onSignOut={onSignOut} error={error} setError={setError} />}
         {view === 'lobby' && sess && (
           <Lobby key="lobby" sess={sess} present={counts.present} online={online} onSignOut={onSignOut} onProjector={onProjector}
-            totalSlides={state.totalSlides}
+            totalSlides={state.totalSlides} board={state.board} onBoard={startBoard}
             onStart={() => { sessionStorage.setItem(startedKey(sess.sessionId), '1'); setView('present'); }}
             onUploaded={(localPdf) => { setPdf(localPdf); pdfUrlRef.current = `/api/sessions/${sess.sessionId}/pdf`; }} />
         )}
@@ -217,6 +332,8 @@ export default function TeacherApp() {
             key="present" sess={sess} state={state} pdf={pdf} online={online} counts={counts} history={history} titles={titles} onProjector={onProjector}
             alert={alert} setAlert={setAlert} questions={questions} caption={caption} captionsError={captionsError}
             setCaptionsError={setCaptionsError} goTo={goTo} socket={socket} error={error}
+            boardStrokes={state.board ? boardPages[state.slide] || null : null} boardVer={boardVer} boardOps={boardOps}
+            onEnd={endClass} ending={ending}
           />
         )}
         {view === 'ended' && (
@@ -454,7 +571,7 @@ function Create({ user, onCreate, onSignOut, error, setError }) {
 
 /* ================================================================= lobby */
 
-function Lobby({ sess, present, online, onSignOut, onUploaded, totalSlides, onStart, onProjector }) {
+function Lobby({ sess, present, online, onSignOut, onUploaded, totalSlides, onStart, onProjector, board, onBoard }) {
   const { t } = useStrings();
   const url = `${location.origin}/student/?code=${sess.code}`;
   const [qr, setQr] = useState('');
@@ -539,7 +656,7 @@ function Lobby({ sess, present, online, onSignOut, onUploaded, totalSlides, onSt
         </section>
 
         {totalSlides > 0 ? (
-          <ReadyPanel totalSlides={totalSlides} present={present} onStart={onStart} />
+          <ReadyPanel totalSlides={totalSlides} present={present} onStart={onStart} board={board} />
         ) : (
         <section className="upload-panel" aria-labelledby="upload-h">
           <h2 id="upload-h" className="title-l">{t('teacher.uploadHeading')}</h2>
@@ -574,6 +691,25 @@ function Lobby({ sess, present, online, onSignOut, onUploaded, totalSlides, onSt
               aria-describedby="pdf-hint" aria-label={t('teacher.pdfLabel')} onChange={(e) => upload(e.target.files[0])} />
           </motion.label>
           <p className="sr-only" id="pdf-hint">{t('teacher.pdfHint')}</p>
+          <div className="board-choice">
+            <div className="board-choice-text">
+              <p className="board-choice-h">{t('teacher.boardOr')}</p>
+              <p className="muted">{t('teacher.boardHint')}</p>
+            </div>
+            <div className="board-choice-btns">
+              {['white', 'black'].map((c) => (
+                <button key={c} type="button" className={`board-pick board-pick-${c}`} disabled={busy}
+                  onClick={async () => {
+                    setErr('');
+                    setBusy(true);
+                    try { await onBoard(c); } catch { setErr(t('teacher.errBoard')); setBusy(false); }
+                  }}>
+                  <span className={`board-swatch board-swatch-${c}`} aria-hidden="true"><i /></span>
+                  {t(c === 'white' ? 'teacher.whiteboard' : 'teacher.blackboard')}
+                </button>
+              ))}
+            </div>
+          </div>
           <div className="next-steps">
             <p className="next-h">{t('teacher.nextHeading')}</p>
             <ol>
@@ -591,20 +727,20 @@ function Lobby({ sess, present, online, onSignOut, onUploaded, totalSlides, onSt
   );
 }
 
-function ReadyPanel({ totalSlides, present, onStart }) {
+function ReadyPanel({ totalSlides, present, onStart, board }) {
   const { t } = useStrings();
   const btnRef = useRef(null);
   useEffect(() => { btnRef.current?.focus(); }, []);
   return (
     <motion.section className="upload-panel ready-panel" aria-labelledby="ready-h"
       initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={spring}>
-      <h2 id="ready-h" className="title-l">{t('teacher.readyHeading')}</h2>
+      <h2 id="ready-h" className="title-l">{t(board ? 'teacher.boardReadyHeading' : 'teacher.readyHeading')}</h2>
       <p className="muted upload-sub">{t('teacher.readyHint')}</p>
       <div className="ready-card">
-        <SlideStack />
+        {board ? <span className={`board-swatch board-swatch-${board}`} aria-hidden="true"><i /></span> : <SlideStack />}
         <div className="drop-text">
-          <p className="drop-title"><Icon name="check" /> {t('teacher.slidesReady', { n: totalSlides })}</p>
-          <p className="muted">{t('teacher.slidesReadySub')}</p>
+          <p className="drop-title"><Icon name="check" /> {board ? t(board === 'black' ? 'teacher.blackboard' : 'teacher.whiteboard') : t('teacher.slidesReady', { n: totalSlides })}</p>
+          <p className="muted">{t(board ? 'teacher.boardReadySub' : 'teacher.slidesReadySub')}</p>
         </div>
       </div>
       <div className="start-row">
@@ -693,7 +829,7 @@ function NowCard({ slide, counts, title }) {
   );
 }
 
-function Present({ sess, state, pdf, online, counts, history, titles, onProjector, alert, setAlert, questions, caption, captionsError, setCaptionsError, goTo, socket, error }) {
+function Present({ sess, state, pdf, online, counts, history, titles, onProjector, alert, setAlert, questions, caption, captionsError, setCaptionsError, goTo, socket, error, boardStrokes, boardVer, boardOps, onEnd, ending }) {
   const { t } = useStrings();
   const { slide, totalSlides } = state;
   const [confirming, setConfirming] = useState(false);
@@ -725,7 +861,9 @@ function Present({ sess, state, pdf, online, counts, history, titles, onProjecto
             <Icon name="cast" /> <span className="hide-sm">{t('teacher.projector')}</span>
           </button>
           <DisplayMenu hint={t('teacher.shortcuts')} />
-          <motion.button type="button" className="btn danger small" whileTap={{ scale: 0.96 }} onClick={() => setConfirming(true)}>{t('teacher.end')}</motion.button>
+          <motion.button type="button" className="btn danger small" whileTap={{ scale: 0.96 }} disabled={ending} onClick={() => setConfirming(true)}>
+            {ending ? <><span className="spinner" aria-hidden="true" /> {t(state.board ? 'teacher.savingBoard' : 'teacher.end')}</> : t('teacher.end')}
+          </motion.button>
         </div>
       </header>
 
@@ -735,6 +873,10 @@ function Present({ sess, state, pdf, online, counts, history, titles, onProjecto
         <h1 className="sr-only">{t('teacher.presentHeading')}</h1>
         <section className="stage">
           {error && <p className="error-text" role="alert">{error}</p>}
+          {state.board ? (
+            <BoardStage color={state.board} strokes={boardStrokes} version={boardVer} slide={slide} total={totalSlides}
+              title={titles[slide] || ''} ops={boardOps} goTo={goTo} />
+          ) : (<>
           <div className="stage-frame">
             {pdf && <SlideCanvas pdf={pdf} slide={slide} label={t('student.slideAlt', { n: slide, title: state.slideData?.title || '' })} />}
             <button type="button" className="stage-hit left" aria-label={t('teacher.prev')} disabled={slide <= 1} onClick={() => goTo(slide - 1)}><Icon name="left" size={28} /></button>
@@ -745,6 +887,7 @@ function Present({ sess, state, pdf, online, counts, history, titles, onProjecto
             <p className="stage-pos" aria-live="polite">{t('student.slidePos', { n: slide, total: totalSlides })}</p>
             <motion.button type="button" className="btn tinted icon" aria-label={t('teacher.next')} aria-keyshortcuts="ArrowRight" disabled={slide >= totalSlides} onClick={() => goTo(slide + 1)} whileTap={{ scale: 0.92 }}><Icon name="right" /></motion.button>
           </nav>
+          </>)}
           <HardSlides total={totalSlides} current={slide} history={history} titles={titles} goTo={goTo} />
         </section>
 
@@ -777,9 +920,75 @@ function Present({ sess, state, pdf, online, counts, history, titles, onProjecto
       </main>
 
       <AnimatePresence>
-        {confirming && <ConfirmEnd onCancel={() => setConfirming(false)} onConfirm={() => { setConfirming(false); socket?.emit('end_session', {}); }} />}
+        {confirming && <ConfirmEnd onCancel={() => setConfirming(false)} onConfirm={() => { setConfirming(false); onEnd(); }} />}
       </AnimatePresence>
     </Screen>
+  );
+}
+
+/**
+ * The teacher's whiteboard or blackboard: the drawing surface, then one row with the tools on
+ * the left and page controls on the right (same height as the slide controls, so the
+ * dashboard still fits one screen).
+ */
+function BoardStage({ color, strokes, version, slide, total, title, ops, goTo }) {
+  const { t } = useStrings();
+  const pens = BOARD_THEMES[color]?.pens || BOARD_THEMES.white.pens;
+  const [pen, setPen] = useState(0);
+  const [size, setSize] = useState(1);
+  const [eraser, setEraser] = useState(false);
+  const tool = { color: pens[pen] || pens[0], size: PEN_SIZES[size], eraser };
+
+  useEffect(() => {
+    const onKey = (e) => {
+      const tag = e.target?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z') { e.preventDefault(); ops.undo(); }
+      else if (!e.ctrlKey && !e.metaKey && !e.altKey && e.key.toLowerCase() === 'e') setEraser((x) => !x);
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [ops]);
+
+  return (
+    <>
+      <div className={`stage-frame board-frame board-${color}`}>
+        {strokes && (
+          <BoardEditor color={color} strokes={strokes} version={`${slide}:${version}`} tool={tool}
+            label={t('board.alt', { n: slide, title })} onChunk={ops.chunk} onStrokeEnd={ops.strokeEnd} />
+        )}
+      </div>
+      <div className="stage-nav board-nav">
+        <div className="board-tools" role="toolbar" aria-label={t('teacher.boardTools')}>
+          <div className="pen-swatches" role="radiogroup" aria-label={t('teacher.pen')}>
+            {pens.map((c, i) => (
+              <button key={c} type="button" role="radio" aria-checked={!eraser && pen === i} aria-label={t('teacher.penColor', { n: i + 1 })}
+                className={`swatch ${!eraser && pen === i ? 'on' : ''}`} style={{ '--sw': c }}
+                onClick={() => { setPen(i); setEraser(false); }} />
+            ))}
+          </div>
+          <div className="pen-sizes" role="radiogroup" aria-label={t('teacher.penSizeLabel')}>
+            {PEN_SIZES.map((_, i) => (
+              <button key={i} type="button" role="radio" aria-checked={size === i} aria-label={t('teacher.penSize', { n: i + 1 })}
+                className={`size-dot ${size === i ? 'on' : ''}`} onClick={() => setSize(i)}>
+                <i style={{ width: 4 + i * 5, height: 4 + i * 5 }} />
+              </button>
+            ))}
+          </div>
+          <button type="button" className={`btn tinted icon small tool-btn ${eraser ? 'on' : ''}`} aria-pressed={eraser}
+            aria-label={t('teacher.eraser')} title={`${t('teacher.eraser')} (E)`} onClick={() => setEraser((x) => !x)}><Icon name="eraser" /></button>
+          <button type="button" className="btn tinted icon small tool-btn" aria-label={t('teacher.undo')} title={`${t('teacher.undo')} (Ctrl+Z)`}
+            aria-keyshortcuts="Control+Z" onClick={ops.undo}><Icon name="undo" /></button>
+          <button type="button" className="btn ghost small tool-text" onClick={ops.clear}>{t('teacher.clearPage')}</button>
+        </div>
+        <nav className="board-pages" aria-label={t('teacher.slideNav')}>
+          <motion.button type="button" className="btn tinted icon" aria-label={t('teacher.prev')} disabled={slide <= 1} onClick={() => goTo(slide - 1)} whileTap={{ scale: 0.92 }}><Icon name="left" /></motion.button>
+          <p className="stage-pos" aria-live="polite">{t('board.pagePos', { n: slide, total })}</p>
+          <motion.button type="button" className="btn tinted icon" aria-label={t('teacher.next')} disabled={slide >= total} onClick={() => goTo(slide + 1)} whileTap={{ scale: 0.92 }}><Icon name="right" /></motion.button>
+          <motion.button type="button" className="btn small new-page" onClick={ops.addPage} whileTap={{ scale: 0.96 }}><Icon name="plus" /> {t('teacher.newPage')}</motion.button>
+        </nav>
+      </div>
+    </>
   );
 }
 

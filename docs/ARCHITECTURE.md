@@ -37,6 +37,13 @@ calls APIs.
    Gemini returns per slide: summary, key terms, diagram description.
 4. Server stores per-slide data in Firestore. Key terms become Speech-to-Text phrase hints.
 
+### 1b. Before class, no slides: a board
+1. Teacher picks Whiteboard or Blackboard (`POST /api/sessions/:id/board`). Board pages are slides.
+2. While teaching, strokes go to the server in 50 ms chunks (`board_draw`) and on to every phone.
+3. When the teacher leaves a page, pauses, or ends the class, the browser sends a PNG of the page;
+   Gemini (`prompts/board_page.md`) returns the same record as for a slide, so everything below
+   works the same for boards.
+
 ### 2. During class: slide sync and taps
 1. Teacher moves to a slide → `slide_change` → server broadcasts `slide_changed`.
 2. Student taps → `tap_lost` / `tap_got_it`. Server counts in memory per slide,

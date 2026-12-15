@@ -76,7 +76,20 @@ function createMemoryStore() {
       return null; // memory store: Gemini gets the bytes inline
     },
     async saveSlides(id, list) {
-      slides.set(id, list);
+      // Merge by slide number: board pages are described one at a time.
+      const byNo = new Map((slides.get(id) || []).map((x) => [x.slide, x]));
+      for (const x of list) byNo.set(x.slide, x);
+      slides.set(id, [...byNo.values()].sort((a, b) => a.slide - b.slide));
+    },
+    async saveBoard(id, json) {
+      await putFile(`boards/${id}.json`, Buffer.from(json));
+    },
+    async readBoard(id) {
+      try {
+        return (await readFile(path.join(fileDir, `boards/${id}.json`))).toString('utf8');
+      } catch {
+        return null;
+      }
     },
     async getSlides(id) {
       return slides.get(id) || [];
@@ -180,6 +193,17 @@ async function createGcpStore() {
         });
       }
       await batch.commit();
+    },
+    async saveBoard(id, json) {
+      await bucket.file(`boards/${id}.json`).save(json, { contentType: 'application/json', resumable: false });
+    },
+    async readBoard(id) {
+      try {
+        const [buf] = await bucket.file(`boards/${id}.json`).download();
+        return buf.toString('utf8');
+      } catch {
+        return null;
+      }
     },
     async getSlides(id) {
       const q = await sessionRef(id).collection('slides').get();

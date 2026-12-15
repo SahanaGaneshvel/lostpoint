@@ -3,8 +3,8 @@ import express from 'express';
 import multer from 'multer';
 import { requireAuth, requireTeacher } from './auth.js';
 import { getStore, recapKey } from './store.js';
-import { LiveSession, getLive, loadLiveById, registerLive } from './live.js';
-import { analyseSlides, PromptError } from './gemini.js';
+import { BOARD_COLORS, LiveSession, getLive, loadLiveById, registerLive } from './live.js';
+import { analyseBoardPage, analyseSlides, PromptError } from './gemini.js';
 import { endSession } from './sockets.js';
 import { budgetReport, BudgetError } from './budget.js';
 import { ConvertError, detectSlidesType, officeToPdf } from './convert.js';
@@ -65,6 +65,7 @@ export function createApi(io) {
   api.post('/sessions/:id/slides', requireTeacher, upload.single('pdf'), wrap(async (req, res) => {
     const live = await ownedLive(req, res);
     if (!live) return;
+    if (live.board) return res.status(409).json({ code: 'has_board', message: 'This class is using a board.' });
     let buf = req.file?.buffer;
     const kind = detectSlidesType(buf, req.file?.originalname);
     if (!kind) return res.status(400).json({ code: 'bad_pdf', message: 'Please upload a PDF or PowerPoint file.' });
@@ -101,6 +102,52 @@ export function createApi(io) {
     // Everyone already in the room gets the slides without rejoining.
     io.to(live.id).emit('session_state', live.state());
     res.json({ totalSlides });
+  }));
+
+  // No slides: teach on a whiteboard or blackboard instead. Board pages act as slides.
+  api.post('/sessions/:id/board', requireTeacher, wrap(async (req, res) => {
+    const live = await ownedLive(req, res);
+    if (!live) return;
+    const color = BOARD_COLORS.includes(req.body?.color) ? req.body.color : 'white';
+    if (live.totalSlides > 0 && !live.board) {
+      return res.status(409).json({ code: 'has_slides', message: 'This class already has slides.' });
+    }
+    if (!live.board) live.startBoard(color);
+    else live.board = color;
+    const store = await getStore();
+    await store.updateSession(live.id, { board: live.board, totalSlides: live.totalSlides, pdfPath: null });
+    await live.flush();
+    io.to(live.id).emit('session_state', live.state());
+    res.json({ totalSlides: live.totalSlides, board: live.board });
+  }));
+
+  // The teacher's page sends a PNG of a board page when the teacher moves on; Gemini describes
+  // it so students get "About this slide", and recaps and notes have something to work from.
+  api.post('/sessions/:id/board/:page/describe', requireTeacher, upload.single('image'), wrap(async (req, res) => {
+    const live = await ownedLive(req, res);
+    if (!live) return;
+    const page = Number(req.params.page);
+    const png = req.file?.buffer;
+    if (!live.board || !Number.isInteger(page) || page < 1 || page > live.totalSlides) {
+      return res.status(400).json({ code: 'bad_request', message: 'No such board page.' });
+    }
+    if (!png || png.length < 8 || png.readUInt32BE(0) !== 0x89504e47) {
+      return res.status(400).json({ code: 'bad_image', message: 'Send the page as a PNG image.' });
+    }
+    const transcript = live.captions.filter((c) => c.slide === page).map((c) => c.text).join(' ');
+    let rec;
+    try {
+      rec = await analyseBoardPage({ png, page, transcript });
+    } catch (e) {
+      const code = e instanceof PromptError || e instanceof BudgetError ? e.code : 'gemini_failed';
+      console.error('[board]', code, e.message);
+      return res.status(code === 'budget_exceeded' ? 429 : 502).json({ code, message: e.message });
+    }
+    const store = await getStore();
+    await store.saveSlides(live.id, [rec]);
+    live.setSlideRecord(rec);
+    io.to(live.id).emit('slide_info', { slide: page, slideData: live.slideData(page), slideTitles: live.slideTitles() });
+    res.json({ slide: page, title: rec.title });
   }));
 
   api.get('/sessions/:id/pdf', requireAuth, wrap(async (req, res) => {

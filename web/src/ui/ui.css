@@ -368,3 +368,8 @@ html.lp-contrast .rw-mark { color: var(--accent-ink); }
 .hs-mark { width: 100%; height: 100%; position: relative; z-index: 1; filter: drop-shadow(0 10px 24px rgba(240, 86, 29, 0.35)); }
 .hs-ring { position: absolute; inset: 0; border-radius: 22px; border: 2px solid var(--accent); }
 html.lp-contrast .hs-ring { display: none; }
+
+/* Board (classes without slides): one canvas, drawn in board coordinates. */
+.board-canvas { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; touch-action: none; -webkit-user-select: none; user-select: none; }
+.board-canvas.editing { cursor: crosshair; }
+.board-canvas.editing.erasing { cursor: cell; }

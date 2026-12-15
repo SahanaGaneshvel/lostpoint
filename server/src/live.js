@@ -5,6 +5,34 @@ import { getStore } from './store.js';
 
 const EMPTY_SLIDE = Object.freeze({ title: '', summary: '', keyTerms: [], diagramDescription: null });
 
+// Board classes (no slides): each board page is a "slide", so taps, alerts, captions, recaps
+// and notes work unchanged. A stroke is { id, c: '#rrggbb', w: width as a fraction of the
+// board width, e: eraser?, p: [x0, y0, x1, y1, ...] as fractions of the board (0..1) }.
+export const BOARD_COLORS = ['white', 'black'];
+export const BOARD_LIMITS = Object.freeze({ pages: 60, strokesPerPage: 4000, pointsPerStroke: 6000 });
+const HEX = /^#[0-9a-fA-F]{6}$/;
+const STROKE_ID = /^[A-Za-z0-9_-]{1,24}$/;
+
+/** Cleans one incoming stroke (or a continuation chunk of one). Returns null if unusable. */
+export function cleanStroke(raw) {
+  if (!raw || typeof raw !== 'object' || !STROKE_ID.test(String(raw.id || ''))) return null;
+  if (!Array.isArray(raw.p) || raw.p.length < 2 || raw.p.length % 2 !== 0 || raw.p.length > 2000) return null;
+  const p = [];
+  for (const v of raw.p) {
+    const n = Number(v);
+    if (!Number.isFinite(n)) return null;
+    p.push(Math.round(Math.min(1.05, Math.max(-0.05, n)) * 10000) / 10000);
+  }
+  const w = Number(raw.w);
+  return {
+    id: String(raw.id),
+    c: HEX.test(raw.c) ? raw.c : '#111111',
+    w: Number.isFinite(w) ? Math.min(0.08, Math.max(0.0008, w)) : 0.004,
+    e: Boolean(raw.e),
+    p
+  };
+}
+
 export class LiveSession {
   constructor(doc, slides = []) {
     this.id = doc.sessionId;
@@ -27,6 +55,74 @@ export class LiveSession {
     this.dirtyStudents = new Set();
     this.stt = null;
     this.catchUpCache = null; // {at, summary}
+    this.board = BOARD_COLORS.includes(doc.board) ? doc.board : null; // 'white' | 'black' | null
+    this.pages = this.board ? [[]] : []; // pages[n - 1] = strokes on board page n
+    this.boardDirty = false;
+  }
+
+  /** Turns this class into a board class with one empty page. */
+  startBoard(color) {
+    this.board = BOARD_COLORS.includes(color) ? color : 'white';
+    this.pages = [[]];
+    this.totalSlides = 1;
+    this.slides = [];
+    this.pdfPath = null;
+    this.slide = 1;
+    this.boardDirty = true;
+  }
+
+  /** Adds an empty page at the end; returns its number, or null at the limit. */
+  addPage() {
+    if (!this.board || this.pages.length >= BOARD_LIMITS.pages) return null;
+    this.pages.push([]);
+    this.totalSlides = this.pages.length;
+    this.boardDirty = true;
+    return this.totalSlides;
+  }
+
+  boardPage(n = this.slide) {
+    return this.board ? (this.pages[n - 1] || []) : null;
+  }
+
+  /** Adds a stroke, or more points to a stroke already started. Returns the cleaned chunk or null. */
+  drawStroke(page, raw) {
+    const strokes = this.board && Number.isInteger(page) ? this.pages[page - 1] : null;
+    const chunk = strokes && cleanStroke(raw);
+    if (!chunk) return null;
+    const existing = strokes.findLast((x) => x.id === chunk.id);
+    if (existing) {
+      if (existing.p.length + chunk.p.length > BOARD_LIMITS.pointsPerStroke * 2) return null;
+      existing.p.push(...chunk.p);
+    } else {
+      if (strokes.length >= BOARD_LIMITS.strokesPerPage) return null;
+      strokes.push(chunk);
+    }
+    this.boardDirty = true;
+    return chunk;
+  }
+
+  undoStroke(page) {
+    const strokes = this.board && this.pages[page - 1];
+    if (!strokes?.length) return false;
+    strokes.pop();
+    this.boardDirty = true;
+    return true;
+  }
+
+  clearPage(page) {
+    if (!this.board || !this.pages[page - 1]) return false;
+    this.pages[page - 1] = [];
+    this.boardDirty = true;
+    return true;
+  }
+
+  /** Saves Gemini's description of one board page (same shape as a slide record). */
+  setSlideRecord(rec) {
+    this.slides = [...this.slides.filter((x) => x.slide !== rec.slide), rec].sort((a, b) => a.slide - b.slide);
+  }
+
+  slideTitles() {
+    return (this.slides || []).map((s) => ({ slide: s.slide, title: s.title || '' }));
   }
 
   slideData(n = this.slide) {
@@ -48,7 +144,9 @@ export class LiveSession {
       totalSlides: this.totalSlides,
       slideData: this.slideData(),
       pdfUrl: this.pdfPath ? `/api/sessions/${this.id}/pdf` : null,
-      slideTitles: (this.slides || []).map((s) => ({ slide: s.slide, title: s.title || '' }))
+      slideTitles: this.slideTitles(),
+      board: this.board,
+      boardPage: this.board ? { page: this.slide, strokes: this.boardPage() } : null
     };
   }
 
@@ -149,9 +247,12 @@ export class LiveSession {
     const store = await getStore();
     const taps = [...this.dirtyTaps];
     const students = [...this.dirtyStudents];
+    const board = this.boardDirty ? JSON.stringify({ color: this.board, pages: this.pages }) : null;
     this.dirtyTaps.clear();
     this.dirtyStudents.clear();
+    this.boardDirty = false;
     await Promise.all([
+      ...(board ? [store.saveBoard(this.id, board)] : []),
       ...taps.map((s) => {
         const { lost, gotIt } = this.counts(s);
         return store.saveTaps(this.id, s, { lost, gotIt });
@@ -218,6 +319,14 @@ async function hydrate(doc) {
     live.students.set(uid, { ...normalisePrefs(st), flaggedSlides: new Set(st.flaggedSlides || []) });
   }
   live.captions = (await store.getCaptions(doc.sessionId)).map((c) => ({ ...c, ts: Number(c.ts) }));
+  if (live.board) {
+    // The board is saved with each flush; after a restart the teacher keeps drawing where they left off.
+    try {
+      const saved = JSON.parse((await store.readBoard(doc.sessionId)) || 'null');
+      if (Array.isArray(saved?.pages) && saved.pages.length) live.pages = saved.pages;
+    } catch { /* start from an empty page */ }
+    live.totalSlides = Math.max(1, live.pages.length);
+  }
   if (byId.has(live.id)) return byId.get(live.id); // another join hydrated it meanwhile
   byId.set(live.id, live);
   return live;

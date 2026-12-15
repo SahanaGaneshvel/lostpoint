@@ -107,9 +107,49 @@ export function attachSockets(io) {
       if (!Number.isFinite(msg.slide)) return sendError(socket, 'bad_request', 'slide must be a number.');
       const slide = live.setSlide(msg.slide);
       const r = rooms(live.id);
-      io.to(r.students).emit('slide_changed', { slide, slideData: live.slideData() });
+      io.to(r.students).emit('slide_changed', {
+        slide, slideData: live.slideData(),
+        ...(live.board ? { boardPage: { page: slide, strokes: live.boardPage(slide) } } : {})
+      });
       io.to(r.teachers).emit('counts', live.counts());
       getStore().then((s) => s.updateSession(live.id, { currentSlide: slide })).catch(() => {});
+    });
+
+    /* ------------------------------------------------------------- board */
+    const teacherBoard = () => {
+      const live = current();
+      return live && live.board && socket.data.role === 'teacher' ? live : null;
+    };
+    // Strokes arrive in small chunks while the teacher draws, so students see them appear live.
+    socket.on('board_draw', (msg = {}) => {
+      const live = teacherBoard();
+      if (!live) return;
+      const page = Number(msg.page);
+      const chunk = live.drawStroke(page, msg.stroke);
+      if (chunk) socket.to(rooms(live.id).students).emit('board_draw', { page, stroke: chunk });
+    });
+    const sendPage = (live, page) => io.to(rooms(live.id).students).emit('board_page', { page, strokes: live.boardPage(page) });
+    socket.on('board_undo', (msg = {}) => {
+      const live = teacherBoard();
+      if (live && live.undoStroke(Number(msg.page))) sendPage(live, Number(msg.page));
+    });
+    socket.on('board_clear', (msg = {}) => {
+      const live = teacherBoard();
+      if (live && live.clearPage(Number(msg.page))) sendPage(live, Number(msg.page));
+    });
+    socket.on('board_add_page', (_msg, ack) => {
+      const live = teacherBoard();
+      const page = live?.addPage();
+      if (!page) return typeof ack === 'function' && ack({ ok: false });
+      live.setSlide(page);
+      io.to(rooms(live.id).all).emit('session_state', live.state());
+      getStore().then((st) => st.updateSession(live.id, { totalSlides: live.totalSlides, currentSlide: page })).catch(() => {});
+      if (typeof ack === 'function') ack({ ok: true, page, totalSlides: live.totalSlides });
+    });
+    // The teacher's page asks for a page it has not drawn in this browser (e.g. after a reload).
+    socket.on('board_get', (msg = {}, ack) => {
+      const live = teacherBoard();
+      if (typeof ack === 'function') ack({ page: Number(msg.page), strokes: live?.boardPage(Number(msg.page)) || [] });
     });
 
     const onTap = (kind) => (msg = {}, ack) => {

@@ -26,6 +26,7 @@ Built for the **Smart Education** theme of the Digital Campus on Google Cloud Ha
 | Alert when 30% of the class is lost | Ask a question anonymously |
 | Live captions from the teacher's mic; anonymous questions | After class: recap per flagged slide, with audio and a quiz |
 | End class: recaps and lecture notes are made automatically | Lecture notes; download as PDF or text |
+| **No slides? Whiteboard or blackboard**: draw with mouse, touchscreen or pen; add pages | The board live on their phone; each page is described and recapped like a slide |
 | Light and dark themes | High contrast, dyslexia-friendly text, larger text, themes |
 
 ## Google Cloud services
@@ -33,11 +34,11 @@ Built for the **Smart Education** theme of the Digital Campus on Google Cloud Ha
 | Service | Used for |
 |---|---|
 | Compute Engine (e2-micro, us-central1, static IP) | Runs everything: Caddy (HTTPS), Node.js app (PM2), LibreOffice |
-| Vertex AI: Gemini 3.8 Flash | Reads slides; writes recaps, lecture notes, catch-ups |
+| Vertex AI: Gemini 3.8 Flash | Reads slides and board pages; writes recaps, lecture notes, catch-ups |
 | Speech-to-Text (streaming) | Live captions |
 | Text-to-Speech | Recap audio in English, Tamil, Hindi |
 | Firestore | Classes, slide data, tap counts, recaps |
-| Cloud Storage | Slide PDFs and recap audio |
+| Cloud Storage | Slide PDFs, board pages, recap audio |
 | BigQuery | Per-slide confusion stats across classes |
 | Firebase Authentication | Google sign-in (teachers), anonymous sign-in (students) |
 

@@ -7,6 +7,7 @@ import QRCode from 'qrcode';
 import { useStrings, usePageTitle } from '../lib/i18n.jsx';
 import { loadPdf } from '../lib/client.js';
 import { Logo, SlideCanvas } from '../ui/components.jsx';
+import { BoardView } from '../ui/board.jsx';
 
 export const projectorChannel = (sessionId) => `raise-projector-${sessionId}`;
 
@@ -31,6 +32,7 @@ export default function ProjectorApp({ sessionId }) {
   usePageTitle('projector.pageTitle');
   const [st, setSt] = useState(null); // {slide, totalSlides, started, code, title, joinUrl, present, ended}
   const [pdf, setPdf] = useState(null);
+  const [board, setBoard] = useState(null); // {color, page, strokes, v}
   const [qr, setQr] = useState('');
   const [hint, setHint] = useState(true);
   const chanRef = useRef(null);
@@ -43,6 +45,7 @@ export default function ProjectorApp({ sessionId }) {
     ch.onmessage = (e) => {
       const m = e.data || {};
       if (m.type === 'state') setSt(m.state);
+      if (m.type === 'board') setBoard((b) => ({ color: m.color, page: m.page, strokes: m.strokes || [], v: (b?.v || 0) + 1 }));
       if (m.type === 'pdf' && m.bytes && m.key !== pdfKeyRef.current) {
         pdfKeyRef.current = m.key;
         loadPdf(new Uint8Array(m.bytes), 'teacher').then(setPdf).catch(() => {});
@@ -55,8 +58,8 @@ export default function ProjectorApp({ sessionId }) {
 
   // Once the dashboard has answered, stop asking.
   useEffect(() => {
-    if (st && pdf) chanRef.current?.postMessage({ type: 'ready' });
-  }, [st, pdf]);
+    if (st && (pdf || board)) chanRef.current?.postMessage({ type: 'ready' });
+  }, [st, pdf, board]);
 
   useEffect(() => {
     if (!st?.joinUrl) return;
@@ -75,7 +78,8 @@ export default function ProjectorApp({ sessionId }) {
     return () => { clearTimeout(id); document.removeEventListener('keydown', onKey); };
   }, []);
 
-  const showSlides = st && st.started && pdf && st.totalSlides > 0 && !st.ended;
+  const showBoard = st && st.started && st.board && board && !st.ended;
+  const showSlides = st && st.started && !st.board && pdf && st.totalSlides > 0 && !st.ended;
   return (
     <main className="projector" onDoubleClick={toggleFullscreen}>
       {!st && <p className="pj-wait">{t('projector.waiting')}</p>}
@@ -84,7 +88,7 @@ export default function ProjectorApp({ sessionId }) {
         <div className="pj-center"><Logo label={t('app.name')} /><p className="pj-big">{t('projector.ended')}</p></div>
       )}
 
-      {st && !st.ended && !showSlides && (
+      {st && !st.ended && !showSlides && !showBoard && (
         <div className="pj-join">
           <div className="pj-join-text">
             <Logo label={t('app.name')} />
@@ -95,6 +99,13 @@ export default function ProjectorApp({ sessionId }) {
             <p className="pj-count"><span className="joined-dot" aria-hidden="true" />{t(st.present === 1 ? 'teacher.studentsWaitingOne' : 'teacher.studentsWaiting', { n: st.present || 0 })}</p>
           </div>
           {qr && <div className="pj-qr" role="img" aria-label={t('teacher.qrAlt', { url: st.joinUrl })} dangerouslySetInnerHTML={{ __html: qr }} />}
+        </div>
+      )}
+
+      {showBoard && (
+        <div className="pj-stage">
+          <BoardView color={board.color} strokes={board.strokes} version={board.v} label={t('board.alt', { n: board.page, title: '' })} />
+          <span className="pj-code-chip">{st.code}</span>
         </div>
       )}
 

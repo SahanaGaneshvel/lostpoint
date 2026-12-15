@@ -7,6 +7,7 @@ import { downloadText } from '../lib/download.js';
 import {
   Announcer, DisplayMenu, HandSignal, Icon, LivePill, Logo, RevealHeading, Screen, Segmented, SlideCanvas, SwitchRow, spring
 } from '../ui/components.jsx';
+import { BoardView } from '../ui/board.jsx';
 
 const PREFS_KEY = 'lp.studentPrefs';
 const CODE_RE = /^[A-HJ-NP-Z2-9]{6}$/;
@@ -31,6 +32,8 @@ export default function StudentApp() {
   const [online, setOnline] = useState(true);
   const [session, setSession] = useState(null); // {sessionId,title,slide,totalSlides,slideData,pdfUrl}
   const [pdf, setPdf] = useState(null);
+  const [board, setBoard] = useState(null); // board classes: { page, strokes, v } for the page on screen
+  const boardRef = useRef(null);
   const [captions, setCaptions] = useState([]);
   const [interim, setInterim] = useState('');
   const [recapUrl, setRecapUrl] = useState('/recap/');
@@ -46,6 +49,12 @@ export default function StudentApp() {
 
   useEffect(() => { setLang(prefs.lang); }, [prefs.lang, setLang]);
   useEffect(() => { document.body.classList.toggle('simple', prefs.mode === 'simple'); }, [prefs.mode]);
+
+  const showBoardPage = useCallback((page, strokes) => {
+    const next = { page, strokes: (strokes || []).map((x) => ({ ...x, p: [...x.p] })), v: (boardRef.current?.v || 0) + 1 };
+    boardRef.current = next;
+    setBoard(next);
+  }, []);
 
   /* ---------------------------------------------------------------- socket */
   const ensureSocket = useCallback(() => {
@@ -65,14 +74,35 @@ export default function StudentApp() {
       joinedRef.current = true;
       setSession(st);
       setView('live');
+      if (st.boardPage) showBoardPage(st.boardPage.page, st.boardPage.strokes);
       if (st.pdfUrl && st.pdfUrl !== pdfUrlRef.current) {
         pdfUrlRef.current = st.pdfUrl;
         loadPdf(st.pdfUrl, 'student').then(setPdf).catch(() => setPdf(null));
       }
     });
-    s.on('slide_changed', ({ slide, slideData }) => {
+    s.on('slide_changed', ({ slide, slideData, boardPage }) => {
       setSession((prev) => (prev ? { ...prev, slide, slideData } : prev));
+      if (boardPage) showBoardPage(boardPage.page, boardPage.strokes);
       setTapMsg(null);
+    });
+    // Board classes: strokes arrive in small chunks while the teacher draws.
+    s.on('board_draw', ({ page, stroke }) => {
+      const b = boardRef.current;
+      if (!b || b.page !== page || !stroke) return;
+      const existing = b.strokes.findLast((x) => x.id === stroke.id);
+      if (existing) existing.p.push(...stroke.p);
+      else b.strokes.push({ ...stroke, p: [...stroke.p] });
+      setBoard({ ...b, v: b.v + 1 });
+      boardRef.current = { ...b, v: b.v + 1 };
+    });
+    s.on('board_page', ({ page, strokes }) => {
+      if (boardRef.current?.page === page) showBoardPage(page, strokes);
+    });
+    // A board page's description arrives once the teacher moves on from it.
+    s.on('slide_info', ({ slide, slideData, slideTitles }) => {
+      setSession((prev) => (prev ? {
+        ...prev, slideTitles, slideData: prev.slide === slide ? slideData : prev.slideData
+      } : prev));
     });
     s.on('caption', ({ text, isFinal }) => {
       if (isFinal) {
@@ -101,7 +131,7 @@ export default function StudentApp() {
       }
     });
     return s;
-  }, [announce, t]);
+  }, [announce, t, showBoardPage]);
 
   useEffect(() => () => socketRef.current?.disconnect(), []);
 
@@ -168,7 +198,7 @@ export default function StudentApp() {
         )}
         {view === 'live' && session && (
           <LiveView
-            key="live" session={session} pdf={pdf} prefs={prefs} online={online}
+            key="live" session={session} pdf={pdf} board={board} prefs={prefs} online={online}
             captions={captions} interim={interim} taps={taps} tapMsg={tapMsg} onTap={tap}
             socket={socket} askStatus={askStatus} setAskStatus={setAskStatus}
           />
@@ -287,7 +317,7 @@ function LockIcon() {
 
 /* ================================================================== live */
 
-function LiveView({ session, pdf, prefs, online, captions, interim, taps, tapMsg, onTap, socket, askStatus, setAskStatus }) {
+function LiveView({ session, pdf, board, prefs, online, captions, interim, taps, tapMsg, onTap, socket, askStatus, setAskStatus }) {
   const { t } = useStrings();
   const { slide, totalSlides, slideData = {}, title } = session;
   const [tab, setTab] = useState(prefs.captions ? 'captions' : 'catchup');
@@ -343,7 +373,7 @@ function LiveView({ session, pdf, prefs, online, captions, interim, taps, tapMsg
           <h1 className="live-title" ref={headingRef} tabIndex={-1}>{title}</h1>
           {totalSlides > 0 && (
             <motion.p key={slide} className="live-sub" initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }}>
-              {t('student.slidePos', { n: slide, total: totalSlides })}
+              {t(session.board ? 'board.pagePos' : 'student.slidePos', { n: slide, total: totalSlides })}
             </motion.p>
           )}
         </div>
@@ -353,7 +383,9 @@ function LiveView({ session, pdf, prefs, online, captions, interim, taps, tapMsg
 
       <main id="main" tabIndex={-1} className="live-main">
         <div className="slide-card card">
-          {pdf ? (
+          {session.board && board ? (
+            <BoardView color={session.board} strokes={board.strokes} version={board.v} label={t('board.alt', { n: slide, title: slideData.title || '' })} />
+          ) : pdf ? (
             <SlideCanvas pdf={pdf} slide={slide} label={t('student.slideAlt', { n: slide, title: slideData.title || '' })} />
           ) : (
             <div className="slide-wait">
@@ -374,6 +406,7 @@ function LiveView({ session, pdf, prefs, online, captions, interim, taps, tapMsg
                     <span className="sr-only">{t('student.slideLabel', { n: slide })}. </span>{slideData.title || t('student.slideLabel', { n: slide })}
                   </h3>
                   {slideData.summary && <p className="about-summary">{slideData.summary}</p>}
+                  {session.board && !slideData.summary && <p className="muted about-summary">{t('student.boardWait')}</p>}
                   {slideData.diagramDescription && (
                     <p className="about-diagram"><strong>{t('student.diagram')}: </strong>{slideData.diagramDescription}</p>
                   )}
