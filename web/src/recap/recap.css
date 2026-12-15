@@ -87,4 +87,22 @@
   .pd-sec dd { display: inline; margin: 0; }
   .pd-yours { border-top: 1px solid #ddd; margin-top: 16px; }
   .pd-check li { margin-bottom: 4px; }
+  .pd-captures { border-top: 1px solid #ddd; margin-top: 16px; }
+  .pd-captures figure { margin: 10px 0 14px; break-inside: avoid; }
+  .pd-captures img { width: 100%; border: 1px solid #ccc; border-radius: 4px; }
+  .pd-captures figcaption { font-size: 9.5pt; color: #444; margin-top: 4px; }
 }
+
+/* Board pages the teacher captured in class. */
+.r-cap-sub { margin-top: 10px; }
+.cap-grid { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); }
+.cap-card { padding: 0; overflow: hidden; display: grid; }
+.cap-img { display: block; aspect-ratio: 16 / 9; background: var(--fill-2); }
+.cap-img img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.cap-loading { display: block; width: 100%; height: 100%; background: linear-gradient(90deg, var(--fill-2), var(--fill), var(--fill-2)); background-size: 200% 100%; animation: cap-shimmer 1.2s linear infinite; }
+@keyframes cap-shimmer { to { background-position: -200% 0; } }
+.cap-meta { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; padding: 12px 14px; }
+.cap-title { flex: 1 1 140px; font-weight: 600; font-size: 0.9375rem; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cap-meta .btn { flex: none; }
+.cap-meta .btn.disabled { opacity: 0.5; pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { .cap-loading { animation: none; } }

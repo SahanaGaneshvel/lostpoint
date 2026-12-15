@@ -81,6 +81,12 @@ function createMemoryStore() {
       for (const x of list) byNo.set(x.slide, x);
       slides.set(id, [...byNo.values()].sort((a, b) => a.slide - b.slide));
     },
+    async saveCapture(id, n, buf) {
+      await putFile(`captures/${id}/${n}.png`, buf);
+    },
+    async readCapture(id, n) {
+      return readFile(path.join(fileDir, `captures/${id}/${n}.png`));
+    },
     async saveBoard(id, json) {
       await putFile(`boards/${id}.json`, Buffer.from(json));
     },
@@ -189,10 +195,17 @@ async function createGcpStore() {
       for (const s of list) {
         batch.set(sessionRef(id).collection('slides').doc(String(s.slide)), {
           title: s.title, summary: s.summary, keyTerms: s.keyTerms,
-          diagramDescription: s.diagramDescription, text: s.text || ''
+          diagramDescription: s.diagramDescription, text: s.text || '', writing: s.writing || []
         });
       }
       await batch.commit();
+    },
+    async saveCapture(id, n, buf) {
+      await bucket.file(`captures/${id}/${n}.png`).save(buf, { contentType: 'image/png', resumable: false });
+    },
+    async readCapture(id, n) {
+      const [buf] = await bucket.file(`captures/${id}/${n}.png`).download();
+      return buf;
     },
     async saveBoard(id, json) {
       await bucket.file(`boards/${id}.json`).save(json, { contentType: 'application/json', resumable: false });

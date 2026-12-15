@@ -26,7 +26,8 @@ Built for the **Smart Education** theme of the Digital Campus on Google Cloud Ha
 | Alert when 30% of the class is lost | Ask a question anonymously |
 | Live captions from the teacher's mic; anonymous questions | After class: recap per flagged slide, with audio and a quiz |
 | End class: recaps and lecture notes are made automatically | Lecture notes; download as PDF or text |
-| **No slides? Whiteboard or blackboard**: draw with mouse, touchscreen or pen; add pages | The board live on their phone; each page is described and recapped like a slide |
+| **No slides? Whiteboard or blackboard**: pen, highlighter, ruler, arrow, shapes, text; add pages | The board live on their phone; each page's writing and maths read out, described and recapped like a slide |
+| **Capture** a board page for students | Captured pages in their recap, to view and download (also in the PDF) |
 | Light and dark themes | High contrast, dyslexia-friendly text, larger text, themes |
 
 ## Google Cloud services

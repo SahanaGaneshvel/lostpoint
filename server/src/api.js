@@ -150,6 +150,47 @@ export function createApi(io) {
     res.json({ slide: page, title: rec.title });
   }));
 
+  // Capture: the teacher saves a picture of a board page for students. It is announced in class
+  // and listed in every student's recap, where it can be viewed and downloaded.
+  const MAX_CAPTURES = 40;
+  api.post('/sessions/:id/board/:page/capture', requireTeacher, upload.single('image'), wrap(async (req, res) => {
+    const live = await ownedLive(req, res);
+    if (!live) return;
+    const page = Number(req.params.page);
+    const png = req.file?.buffer;
+    if (!live.board || !Number.isInteger(page) || page < 1 || page > live.totalSlides) {
+      return res.status(400).json({ code: 'bad_request', message: 'No such board page.' });
+    }
+    if (!png || png.length < 8 || png.readUInt32BE(0) !== 0x89504e47 || png.length > 8 * 1024 * 1024) {
+      return res.status(400).json({ code: 'bad_image', message: 'Send the page as a PNG image.' });
+    }
+    if (live.captures.length >= MAX_CAPTURES) {
+      return res.status(429).json({ code: 'too_many', message: `At most ${MAX_CAPTURES} captures per class.` });
+    }
+    const n = live.captures.length + 1;
+    const store = await getStore();
+    await store.saveCapture(live.id, n, png);
+    const capture = { n, page, title: live.slideData(page).title || '', at: new Date().toISOString() };
+    live.captures.push(capture);
+    await store.updateSession(live.id, { captures: live.captures });
+    io.to(live.id).emit('capture_added', capture);
+    res.status(201).json(capture);
+  }));
+
+  api.get('/sessions/:id/captures/:n.png', requireAuth, wrap(async (req, res) => {
+    const n = Number(req.params.n);
+    if (!Number.isInteger(n) || n < 1 || n > MAX_CAPTURES) return res.status(400).end();
+    const store = await getStore();
+    const session = getLive(req.params.id) || (await store.getSession(req.params.id));
+    if (!session || !(session.captures || []).some((c) => c.n === n)) return res.status(404).end();
+    try {
+      const buf = await store.readCapture(req.params.id, n);
+      res.set('Cache-Control', 'private, max-age=86400').type('image/png').send(buf);
+    } catch {
+      res.status(404).end();
+    }
+  }));
+
   api.get('/sessions/:id/pdf', requireAuth, wrap(async (req, res) => {
     const store = await getStore();
     const doc = getLive(req.params.id) || (await store.getSession(req.params.id));
@@ -165,6 +206,18 @@ export function createApi(io) {
     res.json({ ok: true });
   }));
 
+  /** The teacher's board captures, titled with the page description Gemini wrote (often later than the capture). */
+  async function capturesFor(session) {
+    const list = session.captures || [];
+    if (!list.length) return [];
+    const store = await getStore();
+    const titles = new Map((await store.getSlides(session.sessionId)).map((s) => [s.slide, s.title]));
+    return list.map((c) => ({
+      n: c.n, page: c.page, title: titles.get(c.page) || c.title || '', at: c.at,
+      url: `/api/sessions/${encodeURIComponent(session.sessionId)}/captures/${c.n}.png`
+    }));
+  }
+
   api.get('/sessions/:id/recap', requireAuth, wrap(async (req, res) => {
     const store = await getStore();
     const session = await store.getSession(req.params.id);
@@ -172,7 +225,7 @@ export function createApi(io) {
     if (session.recapStatus !== 'ready') return res.json({ status: 'pending', items: [] });
     const live = getLive(req.params.id);
     const st = live?.students.get(req.user.uid) || (await store.getStudents(req.params.id)).get(req.user.uid);
-    if (!st) return res.json({ status: 'ready', items: [], classTitle: session.title });
+    if (!st) return res.json({ status: 'ready', items: [], classTitle: session.title, captures: await capturesFor(session) });
     const flagged = [...(st.flaggedSlides || [])].sort((a, b) => a - b);
     const items = [];
     for (const slide of flagged) {
@@ -183,7 +236,7 @@ export function createApi(io) {
       items.push(item);
     }
     const notesDoc = await store.getRecap(recapKey(req.params.id, 'notes', st.lang, st.mode));
-    res.json({ status: 'ready', lang: st.lang, items, notes: notesDoc?.notes || null, classTitle: session.title });
+    res.json({ status: 'ready', lang: st.lang, items, notes: notesDoc?.notes || null, classTitle: session.title, captures: await capturesFor(session) });
   }));
 
   // Audio files are named by an unguessable session id, so <audio src> works without headers.

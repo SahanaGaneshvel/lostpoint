@@ -10,7 +10,7 @@ import {
 import {
   AnimatedNumber, DisplayMenu, Icon, LivePill, Logo, RevealHeading, Screen, SlideCanvas, spring, softSpring
 } from '../ui/components.jsx';
-import { BOARD_THEMES, BoardEditor, PEN_SIZES, boardPng } from '../ui/board.jsx';
+import { BOARD_THEMES, BoardEditor, PEN_SIZES, TEXT_SIZES, TOOLS, TOOL_KEYS, boardPng } from '../ui/board.jsx';
 
 const SESSION_KEY = 'lp.teacherSession';
 // The teacher decides when the class starts; remembered per session so a refresh mid-class stays in the presenter.
@@ -29,6 +29,7 @@ export default function TeacherApp() {
   const [boardPages, setBoardPages] = useState({});
   const [boardVer, setBoardVer] = useState(0);
   const [ending, setEnding] = useState(false);
+  const [captureCount, setCaptureCount] = useState(0);
   const [pdf, setPdf] = useState(null);
   const [online, setOnline] = useState(true);
   const [counts, setCounts] = useState({ lost: 0, gotIt: 0, present: 0 });
@@ -62,6 +63,7 @@ export default function TeacherApp() {
       setSess((p) => (p ? { ...p, title: st.title } : p));
       slideRef.current = st.slide;
       setState({ slide: st.slide, totalSlides: st.totalSlides, slideData: st.slideData, board: st.board || null });
+      if (st.board) setCaptureCount(st.captures || 0);
       if (st.boardPage) {
         setBoardPages((pages) => ({ ...pages, [st.boardPage.page]: st.boardPage.strokes }));
         setBoardVer((v) => v + 1);
@@ -81,6 +83,7 @@ export default function TeacherApp() {
       if (slideTitles?.length) setTitles(Object.fromEntries(slideTitles.map((x) => [x.slide, x.title])));
       setState((p) => (p.slide === slide ? { ...p, slideData } : p));
     });
+    s.on('capture_added', (c) => setCaptureCount((n) => Math.max(n, c.n)));
     s.on('alert', (a) => setAlert({ ...a, id: Date.now() }));
     s.on('caption', ({ text }) => setCaption(text));
     s.on('question', (q) => setQuestions((list) => [{ ...q, id: crypto.randomUUID() }, ...list].slice(0, 50)));
@@ -154,6 +157,7 @@ export default function TeacherApp() {
     setQuestions([]);
     setBoardPages({});
     setEnding(false);
+    setCaptureCount(0);
     setPdf(null);
     pdfUrlRef.current = null;
     join({ sessionId: res.sessionId, code: res.sessionCode, title });
@@ -222,7 +226,7 @@ export default function TeacherApp() {
     const page = slideRef.current;
     editsRef.current[page] = (editsRef.current[page] || 0) + 1;
     clearTimeout(idleRef.current);
-    idleRef.current = setTimeout(() => describe(page), 20000);
+    idleRef.current = setTimeout(() => describe(page), 12000);
   }, [describe]);
   useEffect(() => () => clearTimeout(idleRef.current), []);
 
@@ -252,6 +256,16 @@ export default function TeacherApp() {
       socketRef.current?.emit('board_clear', { page });
       setBoardVer((v) => v + 1);
       markEdited();
+    },
+    capture: async () => {
+      const page = slideRef.current;
+      const st = stateRef.current;
+      const form = new FormData();
+      form.append('image', await boardPng(st.board, boardPagesRef.current[page] || []), `page-${page}.png`);
+      const c = await api('teacher', 'POST', `/api/sessions/${sessRef.current.sessionId}/board/${page}/capture`, form);
+      setCaptureCount(c.n);
+      describe(page); // a capture is a moment worth describing for students now
+      return c;
     },
     addPage: () => {
       describe(slideRef.current);
@@ -333,7 +347,7 @@ export default function TeacherApp() {
             alert={alert} setAlert={setAlert} questions={questions} caption={caption} captionsError={captionsError}
             setCaptionsError={setCaptionsError} goTo={goTo} socket={socket} error={error}
             boardStrokes={state.board ? boardPages[state.slide] || null : null} boardVer={boardVer} boardOps={boardOps}
-            onEnd={endClass} ending={ending}
+            onEnd={endClass} ending={ending} captureCount={captureCount}
           />
         )}
         {view === 'ended' && (
@@ -829,7 +843,7 @@ function NowCard({ slide, counts, title }) {
   );
 }
 
-function Present({ sess, state, pdf, online, counts, history, titles, onProjector, alert, setAlert, questions, caption, captionsError, setCaptionsError, goTo, socket, error, boardStrokes, boardVer, boardOps, onEnd, ending }) {
+function Present({ sess, state, pdf, online, counts, history, titles, onProjector, alert, setAlert, questions, caption, captionsError, setCaptionsError, goTo, socket, error, boardStrokes, boardVer, boardOps, onEnd, ending, captureCount }) {
   const { t } = useStrings();
   const { slide, totalSlides } = state;
   const [confirming, setConfirming] = useState(false);
@@ -875,7 +889,7 @@ function Present({ sess, state, pdf, online, counts, history, titles, onProjecto
           {error && <p className="error-text" role="alert">{error}</p>}
           {state.board ? (
             <BoardStage color={state.board} strokes={boardStrokes} version={boardVer} slide={slide} total={totalSlides}
-              title={titles[slide] || ''} ops={boardOps} goTo={goTo} />
+              title={titles[slide] || ''} ops={boardOps} goTo={goTo} captures={captureCount} />
           ) : (<>
           <div className="stage-frame">
             {pdf && <SlideCanvas pdf={pdf} slide={slide} label={t('student.slideAlt', { n: slide, title: state.slideData?.title || '' })} />}
@@ -931,55 +945,98 @@ function Present({ sess, state, pdf, online, counts, history, titles, onProjecto
  * the left and page controls on the right (same height as the slide controls, so the
  * dashboard still fits one screen).
  */
-function BoardStage({ color, strokes, version, slide, total, title, ops, goTo }) {
+function BoardStage({ color, strokes, version, slide, total, title, ops, goTo, captures }) {
   const { t } = useStrings();
   const pens = BOARD_THEMES[color]?.pens || BOARD_THEMES.white.pens;
+  const [kind, setKind] = useState('pen');
   const [pen, setPen] = useState(0);
   const [size, setSize] = useState(1);
-  const [eraser, setEraser] = useState(false);
-  const tool = { color: pens[pen] || pens[0], size: PEN_SIZES[size], eraser };
+  const [styleOpen, setStyleOpen] = useState(false);
+  const [capturing, setCapturing] = useState(false);
+  const [capMsg, setCapMsg] = useState('');
+  const tool = { kind, color: pens[pen] || pens[0], size: PEN_SIZES[size], textSize: TEXT_SIZES[size] };
 
   useEffect(() => {
     const onKey = (e) => {
       const tag = e.target?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA') return;
-      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z') { e.preventDefault(); ops.undo(); }
-      else if (!e.ctrlKey && !e.metaKey && !e.altKey && e.key.toLowerCase() === 'e') setEraser((x) => !x);
+      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z') { e.preventDefault(); ops.undo(); return; }
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      const k = TOOL_KEYS[e.key.toLowerCase()];
+      if (k) setKind(k);
+      if (e.key === 'Escape') setStyleOpen(false);
     };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
   }, [ops]);
 
+  async function capture() {
+    setCapturing(true);
+    setCapMsg('');
+    try {
+      const c = await ops.capture();
+      setCapMsg(t('teacher.captured', { n: c.n, page: c.page }));
+    } catch {
+      setCapMsg(t('teacher.captureFailed'));
+    }
+    setCapturing(false);
+  }
+
+  const toolLabel = (k) => t(`board.tool.${k}`);
+  const keyOf = (k) => Object.entries(TOOL_KEYS).find(([, v]) => v === k)?.[0].toUpperCase();
   return (
     <>
       <div className={`stage-frame board-frame board-${color}`}>
         {strokes && (
           <BoardEditor color={color} strokes={strokes} version={`${slide}:${version}`} tool={tool}
-            label={t('board.alt', { n: slide, title })} onChunk={ops.chunk} onStrokeEnd={ops.strokeEnd} />
+            label={t('board.alt', { n: slide, title })} textLabel={t('board.textInput')}
+            onChunk={ops.chunk} onStrokeEnd={ops.strokeEnd} />
         )}
       </div>
       <div className="stage-nav board-nav">
         <div className="board-tools" role="toolbar" aria-label={t('teacher.boardTools')}>
-          <div className="pen-swatches" role="radiogroup" aria-label={t('teacher.pen')}>
-            {pens.map((c, i) => (
-              <button key={c} type="button" role="radio" aria-checked={!eraser && pen === i} aria-label={t('teacher.penColor', { n: i + 1 })}
-                className={`swatch ${!eraser && pen === i ? 'on' : ''}`} style={{ '--sw': c }}
-                onClick={() => { setPen(i); setEraser(false); }} />
-            ))}
-          </div>
-          <div className="pen-sizes" role="radiogroup" aria-label={t('teacher.penSizeLabel')}>
-            {PEN_SIZES.map((_, i) => (
-              <button key={i} type="button" role="radio" aria-checked={size === i} aria-label={t('teacher.penSize', { n: i + 1 })}
-                className={`size-dot ${size === i ? 'on' : ''}`} onClick={() => setSize(i)}>
-                <i style={{ width: 4 + i * 5, height: 4 + i * 5 }} />
+          <div className="tool-group" role="radiogroup" aria-label={t('teacher.boardTools')}>
+            {TOOLS.map((k) => (
+              <button key={k} type="button" role="radio" aria-checked={kind === k} aria-label={toolLabel(k)}
+                title={`${toolLabel(k)} (${keyOf(k)})`} className={`tool-btn ${kind === k ? 'on' : ''}`} onClick={() => setKind(k)}>
+                <Icon name={k === 'eraser' ? 'eraser' : k} size={18} />
               </button>
             ))}
           </div>
-          <button type="button" className={`btn tinted icon small tool-btn ${eraser ? 'on' : ''}`} aria-pressed={eraser}
-            aria-label={t('teacher.eraser')} title={`${t('teacher.eraser')} (E)`} onClick={() => setEraser((x) => !x)}><Icon name="eraser" /></button>
-          <button type="button" className="btn tinted icon small tool-btn" aria-label={t('teacher.undo')} title={`${t('teacher.undo')} (Ctrl+Z)`}
-            aria-keyshortcuts="Control+Z" onClick={ops.undo}><Icon name="undo" /></button>
+          <div className="style-wrap">
+            <button type="button" className="tool-btn style-btn" aria-expanded={styleOpen} aria-label={t('teacher.penStyle')}
+              title={t('teacher.penStyle')} onClick={() => setStyleOpen((x) => !x)}>
+              <span className="style-dot" style={{ '--sw': tool.color, '--sz': `${6 + size * 4}px` }} aria-hidden="true" />
+            </button>
+            {styleOpen && (
+              <div className="style-pop card" role="group" aria-label={t('teacher.penStyle')}>
+                <div className="pen-swatches" role="radiogroup" aria-label={t('teacher.pen')}>
+                  {pens.map((c, i) => (
+                    <button key={c} type="button" role="radio" aria-checked={pen === i} aria-label={t('teacher.penColor', { n: i + 1 })}
+                      className={`swatch ${pen === i ? 'on' : ''}`} style={{ '--sw': c }}
+                      onClick={() => { setPen(i); if (kind === 'eraser' || kind === 'highlighter') setKind('pen'); }} />
+                  ))}
+                </div>
+                <div className="pen-sizes" role="radiogroup" aria-label={t('teacher.penSizeLabel')}>
+                  {PEN_SIZES.map((_, i) => (
+                    <button key={i} type="button" role="radio" aria-checked={size === i} aria-label={t('teacher.penSize', { n: i + 1 })}
+                      className={`size-dot ${size === i ? 'on' : ''}`} onClick={() => setSize(i)}>
+                      <i style={{ width: 4 + i * 5, height: 4 + i * 5 }} />
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+          <button type="button" className="tool-btn" aria-label={t('teacher.undo')} title={`${t('teacher.undo')} (Ctrl+Z)`}
+            aria-keyshortcuts="Control+Z" onClick={ops.undo}><Icon name="undo" size={18} /></button>
           <button type="button" className="btn ghost small tool-text" onClick={ops.clear}>{t('teacher.clearPage')}</button>
+          <button type="button" className="btn tinted small capture-btn" onClick={capture} disabled={capturing}
+            title={t('teacher.captureHint')}>
+            {capturing ? <span className="spinner" aria-hidden="true" /> : <Icon name="camera" size={18} />}
+            {t('teacher.capture')}{captures > 0 && <span className="cap-count">{captures}</span>}
+          </button>
+          <span className="sr-only" role="status" aria-live="polite">{capMsg}</span>
         </div>
         <nav className="board-pages" aria-label={t('teacher.slideNav')}>
           <motion.button type="button" className="btn tinted icon" aria-label={t('teacher.prev')} disabled={slide <= 1} onClick={() => goTo(slide - 1)} whileTap={{ scale: 0.92 }}><Icon name="left" /></motion.button>
@@ -988,6 +1045,14 @@ function BoardStage({ color, strokes, version, slide, total, title, ops, goTo })
           <motion.button type="button" className="btn small new-page" onClick={ops.addPage} whileTap={{ scale: 0.96 }}><Icon name="plus" /> {t('teacher.newPage')}</motion.button>
         </nav>
       </div>
+      <AnimatePresence>
+        {capMsg && (
+          <motion.p key={capMsg} className="cap-toast" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}
+            onAnimationComplete={() => setTimeout(() => setCapMsg(''), 2600)} aria-hidden="true">
+            <Icon name="check" size={16} /> {capMsg}
+          </motion.p>
+        )}
+      </AnimatePresence>
     </>
   );
 }

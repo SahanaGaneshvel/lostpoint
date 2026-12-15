@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useStrings, usePageTitle } from '../lib/i18n.jsx';
-import { api, signInStudent } from '../lib/client.js';
+import { api, fetchBlobUrl, signInStudent } from '../lib/client.js';
 import { DisplayMenu, HandSignal, Icon, Logo, RevealHeading, Screen, spring, softSpring } from '../ui/components.jsx';
 import { downloadText, fileSlug, notesToText } from '../lib/download.js';
 
@@ -26,7 +26,7 @@ export default function RecapApp() {
         const res = await api('student', 'GET', `/api/sessions/${encodeURIComponent(sessionId)}/recap`);
         if (!alive) return;
         if (res.status === 'ready') {
-          setState({ status: 'ready', items: res.items, lang: res.lang || 'en', notes: res.notes || null, classTitle: res.classTitle || '', error: '' });
+          setState({ status: 'ready', items: res.items, lang: res.lang || 'en', notes: res.notes || null, classTitle: res.classTitle || '', captures: res.captures || [], error: '' });
           return;
         }
         setState((s) => ({ ...s, status: 'pending' }));
@@ -54,8 +54,9 @@ export default function RecapApp() {
   }, [state.status]);
 
   const { status, items, lang, notes, classTitle } = state;
+  const captures = useCaptureImages(state.captures);
   const date = new Date().toLocaleDateString(lang === 'en' ? 'en-IN' : `${lang}-IN`, { day: 'numeric', month: 'long', year: 'numeric' });
-  const hasContent = status === 'ready' && (notes || items.length > 0);
+  const hasContent = status === 'ready' && (notes || items.length > 0 || captures.length > 0);
 
   function saveText() {
     const text = notesToText({
@@ -121,9 +122,11 @@ export default function RecapApp() {
           </ol>
         )}
 
+        {status === 'ready' && captures.length > 0 && <Captures captures={captures} classTitle={classTitle} />}
+
         <p className="r-back"><a className="btn tinted" href="/student/">{t('recap.back')}</a></p>
       </main>
-      {hasContent && <PrintDoc classTitle={classTitle} date={date} notes={notes} items={items} lang={lang} />}
+      {hasContent && <PrintDoc classTitle={classTitle} date={date} notes={notes} items={items} lang={lang} captures={captures} />}
     </Screen>
   );
 }
@@ -159,7 +162,51 @@ function NotesCard({ notes, lang }) {
 }
 
 /** Print-only document: what "Download PDF" saves. Everything expanded, no buttons. */
-function PrintDoc({ classTitle, date, notes, items, lang }) {
+/** Loads each board capture through the signed-in API and keeps an object URL for it. */
+function useCaptureImages(list) {
+  const [srcs, setSrcs] = useState({});
+  useEffect(() => {
+    if (!list?.length) return undefined;
+    let alive = true;
+    const made = [];
+    Promise.all(list.map((c) => fetchBlobUrl('student', c.url).then((u) => { made.push(u); return [c.n, u]; }, () => [c.n, null])))
+      .then((pairs) => { if (alive) setSrcs(Object.fromEntries(pairs)); });
+    return () => { alive = false; made.forEach((u) => URL.revokeObjectURL(u)); };
+  }, [list]);
+  return useMemo(() => (list || []).map((c) => ({ ...c, src: srcs[c.n] || null })), [list, srcs]);
+}
+
+/** Board pages the teacher captured in class: view, download one, or all of them in the PDF. */
+function Captures({ captures, classTitle }) {
+  const { t } = useStrings();
+  return (
+    <section className="r-captures" aria-labelledby="cap-h">
+      <h2 id="cap-h" className="r-section-h">{t('recap.capturesHeading')}</h2>
+      <p className="muted r-cap-sub">{t('recap.capturesText')}</p>
+      <ul className="cap-grid">
+        {captures.map((c) => {
+          const label = `${t('board.pageLabel', { n: c.page })}${c.title ? ` · ${c.title}` : ''}`;
+          return (
+            <li key={c.n} className="cap-card card">
+              <a className="cap-img" href={c.src || undefined} target="_blank" rel="noreferrer" aria-label={t('recap.openCapture', { label })}>
+                {c.src ? <img src={c.src} alt={label} /> : <span className="cap-loading" aria-hidden="true" />}
+              </a>
+              <div className="cap-meta">
+                <p className="cap-title">{label}</p>
+                <a className={`btn tinted small ${c.src ? '' : 'disabled'}`} href={c.src || undefined}
+                  download={`${fileSlug(classTitle, 'raise')}-page-${c.page}-${c.n}.png`} aria-disabled={!c.src}>
+                  <Icon name="download" size={16} /> {t('recap.downloadImage')}
+                </a>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
+function PrintDoc({ classTitle, date, notes, items, lang, captures }) {
   const { t } = useStrings();
   return (
     <article className="print-doc" lang={lang} aria-hidden="true">
@@ -180,6 +227,17 @@ function PrintDoc({ classTitle, date, notes, items, lang }) {
               <dl>{notes.keyTerms.map((k, i) => <div key={i}><dt>{k.term}</dt><dd>{k.meaning}</dd></div>)}</dl>
             </div>
           )}
+        </section>
+      )}
+      {captures?.some((c) => c.src) && (
+        <section className="pd-captures">
+          <h2>{t('recap.capturesHeading')}</h2>
+          {captures.filter((c) => c.src).map((c) => (
+            <figure key={c.n}>
+              <img src={c.src} alt="" />
+              <figcaption>{t('board.pageLabel', { n: c.page })}{c.title ? ` · ${c.title}` : ''}</figcaption>
+            </figure>
+          ))}
         </section>
       )}
       {items.length > 0 && (

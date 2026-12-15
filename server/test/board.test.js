@@ -46,6 +46,12 @@ test('cleanStroke keeps good strokes and rejects bad ones', () => {
   assert.equal(cleanStroke({ id: 'a', p: [0, 'x'] }), null);
   assert.equal(cleanStroke({ id: 'a', c: 'red', w: 9, p: [5, -5] }).c, '#111111');
   assert.equal(cleanStroke({ id: 'a', w: 9, p: [5, -5] }).w, 0.08);
+  // Highlighter keeps its transparency; text strokes keep one anchor point and the text.
+  assert.equal(cleanStroke({ id: 'h', a: 0.35, p: [0, 0] }).a, 0.35);
+  assert.equal(cleanStroke({ id: 'h', a: 1, p: [0, 0] }).a, undefined);
+  assert.deepEqual(cleanStroke({ id: 't1', k: 't', c: '#ffffff', tx: '  x² + 1  ', fs: 0.04, p: [0.5, 2] }),
+    { id: 't1', k: 't', c: '#ffffff', tx: 'x² + 1', fs: 0.04, p: [0.5, 1] });
+  assert.equal(cleanStroke({ id: 't2', k: 't', tx: '   ', p: [0, 0] }), null);
 });
 
 test('strokes continue by id; undo, clear and pages', () => {
@@ -60,6 +66,8 @@ test('strokes continue by id; undo, clear and pages', () => {
   live.drawStroke(2, { id: 'y', p: [0, 0] });
   assert.ok(live.undoStroke(2));
   assert.equal(live.boardPage(2).length, 0);
+  live.drawStroke(1, { id: 'tx', k: 't', tx: 'hello', p: [0.1, 0.1] });
+  assert.equal(live.drawStroke(1, { id: 'tx', k: 't', tx: 'again', p: [0.1, 0.1] }), null, 'text cannot be continued');
   assert.ok(live.clearPage(1));
   assert.equal(live.boardPage(1).length, 0);
   assert.equal(live.state().board, 'black');
@@ -126,10 +134,28 @@ test('board lecture: draw, sync, describe, tap, recap', async () => {
   const inf = await info;
   assert.equal(inf.slide, 1);
   assert.match(inf.slideData.summary, /board page 1/);
+  assert.equal(inf.slideData.writing[0].say, '[mock] x squared plus 2 x plus 1 equals 0', 'equations come with a spoken form');
   assert.equal(inf.slideTitles[0].slide, 1);
   const bad = new FormData();
   bad.append('image', new Blob([Buffer.from('nope')]), 'x.png');
   assert.equal((await api('POST', `/api/sessions/${sessionId}/board/1/describe`, 'teacherB', bad)).status, 400);
+
+  // The teacher captures page 1: everyone is told, and only real pages and PNGs are accepted.
+  const captured = once(student, 'capture_added');
+  const cap = new FormData();
+  cap.append('image', new Blob([PNG], { type: 'image/png' }), 'page.png');
+  const capRes = await api('POST', `/api/sessions/${sessionId}/board/1/capture`, 'teacherB', cap);
+  assert.equal(capRes.status, 201);
+  assert.deepEqual(await captured, capRes.body);
+  assert.equal(capRes.body.n, 1);
+  const cap9 = new FormData();
+  cap9.append('image', new Blob([PNG], { type: 'image/png' }), 'page.png');
+  assert.equal((await api('POST', `/api/sessions/${sessionId}/board/9/capture`, 'teacherB', cap9)).status, 400);
+  const imgRes = await fetch(`${base}/api/sessions/${sessionId}/captures/1.png`, { headers: { authorization: 'Bearer dev:anonB1' } });
+  assert.equal(imgRes.status, 200);
+  assert.equal(imgRes.headers.get('content-type'), 'image/png');
+  assert.equal((await fetch(`${base}/api/sessions/${sessionId}/captures/2.png`, { headers: { authorization: 'Bearer dev:anonB1' } })).status, 404);
+  assert.equal((await fetch(`${base}/api/sessions/${sessionId}/captures/1.png`)).status, 401);
 
   // Lost on page 1 → after class the student gets a Tamil recap of that page and notes.
   assert.deepEqual(await student.emitWithAck('tap_lost', { slide: 1 }), { ok: true });
@@ -149,4 +175,8 @@ test('board lecture: draw, sync, describe, tap, recap', async () => {
   assert.match(recap.items[0].text, /Tamil, simple/);
   assert.match(recap.items[0].text, /board page 1/);
   assert.ok(recap.notes?.sections?.length);
+  // The capture is in the recap, titled with the page's description.
+  assert.equal(recap.captures.length, 1);
+  assert.equal(recap.captures[0].title, '[mock] Board page 1');
+  assert.equal(recap.captures[0].url, `/api/sessions/${sessionId}/captures/1.png`);
 });

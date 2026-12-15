@@ -135,3 +135,15 @@ body.simple .chips { display: none; }
 .ring { position: absolute; border-radius: 50%; background: linear-gradient(135deg, #ff8a3d, #f0441b); }
 .ended-check { position: absolute; inset: 58px; width: 52px; height: 52px; }
 .catchup-save { justify-self: start; margin-top: 4px; }
+
+/* Board classes: the writing on the board, line by line (screen readers hear the spoken form). */
+.board-writing { margin-top: 12px; padding: 12px 14px; border-radius: 14px; background: var(--fill-2); }
+.bw-h { font-size: 0.8125rem; font-weight: 700; color: var(--ink-3); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 6px; }
+.board-writing ol { margin: 0; padding-left: 1.4em; display: grid; gap: 6px; }
+.bw-text { font-size: 1.0625rem; line-height: 1.5; color: var(--ink); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.slide-card { position: relative; }
+.cap-note {
+  position: absolute; left: 10px; bottom: 10px; display: inline-flex; align-items: center; gap: 6px; max-width: calc(100% - 20px);
+  padding: 6px 10px; border-radius: 999px; font-size: 0.8125rem; font-weight: 600;
+  background: rgba(15, 14, 13, 0.82); color: #fff; -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+}

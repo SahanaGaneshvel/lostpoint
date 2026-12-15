@@ -15,6 +15,7 @@ export function slideText(s) {
     s.summary && `Summary: ${s.summary}`,
     s.keyTerms?.length && `Key terms: ${s.keyTerms.join(', ')}`,
     s.diagramDescription && `Diagram: ${s.diagramDescription}`,
+    s.writing?.length && `Written on the board:\n${s.writing.map((w) => `- ${w.text}${w.say ? ` (read as: ${w.say})` : ''}`).join('\n')}`,
     s.text
   ].filter(Boolean).join('\n');
 }

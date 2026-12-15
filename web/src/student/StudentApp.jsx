@@ -34,6 +34,7 @@ export default function StudentApp() {
   const [pdf, setPdf] = useState(null);
   const [board, setBoard] = useState(null); // board classes: { page, strokes, v } for the page on screen
   const boardRef = useRef(null);
+  const [lastCapture, setLastCapture] = useState(null); // { n, page } the teacher saved for everyone
   const [captions, setCaptions] = useState([]);
   const [interim, setInterim] = useState('');
   const [recapUrl, setRecapUrl] = useState('/recap/');
@@ -97,6 +98,10 @@ export default function StudentApp() {
     });
     s.on('board_page', ({ page, strokes }) => {
       if (boardRef.current?.page === page) showBoardPage(page, strokes);
+    });
+    s.on('capture_added', (c) => {
+      setLastCapture(c);
+      announce(t('student.captured', { page: c.page }));
     });
     // A board page's description arrives once the teacher moves on from it.
     s.on('slide_info', ({ slide, slideData, slideTitles }) => {
@@ -198,7 +203,7 @@ export default function StudentApp() {
         )}
         {view === 'live' && session && (
           <LiveView
-            key="live" session={session} pdf={pdf} board={board} prefs={prefs} online={online}
+            key="live" session={session} pdf={pdf} board={board} lastCapture={lastCapture} prefs={prefs} online={online}
             captions={captions} interim={interim} taps={taps} tapMsg={tapMsg} onTap={tap}
             socket={socket} askStatus={askStatus} setAskStatus={setAskStatus}
           />
@@ -317,7 +322,7 @@ function LockIcon() {
 
 /* ================================================================== live */
 
-function LiveView({ session, pdf, board, prefs, online, captions, interim, taps, tapMsg, onTap, socket, askStatus, setAskStatus }) {
+function LiveView({ session, pdf, board, lastCapture, prefs, online, captions, interim, taps, tapMsg, onTap, socket, askStatus, setAskStatus }) {
   const { t } = useStrings();
   const { slide, totalSlides, slideData = {}, title } = session;
   const [tab, setTab] = useState(prefs.captions ? 'captions' : 'catchup');
@@ -393,6 +398,13 @@ function LiveView({ session, pdf, board, prefs, online, captions, interim, taps,
               <p>{t('student.waitingSlides')}</p>
             </div>
           )}
+          <AnimatePresence>
+            {lastCapture && (
+              <motion.p key={lastCapture.n} className="cap-note" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} aria-hidden="true">
+                <Icon name="camera" size={15} /> {t('student.captured', { page: lastCapture.page })}
+              </motion.p>
+            )}
+          </AnimatePresence>
         </div>
 
         {totalSlides > 0 && (
@@ -407,8 +419,21 @@ function LiveView({ session, pdf, board, prefs, online, captions, interim, taps,
                   </h3>
                   {slideData.summary && <p className="about-summary">{slideData.summary}</p>}
                   {session.board && !slideData.summary && <p className="muted about-summary">{t('student.boardWait')}</p>}
+                  {slideData.writing?.length > 0 && (
+                    <div className="board-writing">
+                      <h4 className="bw-h">{t('student.onBoard')}</h4>
+                      <ol>
+                        {slideData.writing.map((w, i) => (
+                          <li key={i}>
+                            <span className="bw-text" aria-hidden={w.say ? 'true' : undefined}>{w.text}</span>
+                            {w.say && <span className="sr-only">{w.say}</span>}
+                          </li>
+                        ))}
+                      </ol>
+                    </div>
+                  )}
                   {slideData.diagramDescription && (
-                    <p className="about-diagram"><strong>{t('student.diagram')}: </strong>{slideData.diagramDescription}</p>
+                    <p className="about-diagram"><strong>{t(session.board ? 'student.drawing' : 'student.diagram')}: </strong>{slideData.diagramDescription}</p>
                   )}
                 </motion.div>
               </AnimatePresence>

@@ -35,6 +35,7 @@ ID token in `auth: { token }` when connecting.
 | `slide_info` | all | `{ slide, slideData, slideTitles }` when a board page has been described |
 | `board_draw` | students | `{ page, stroke }` (live chunks) |
 | `board_page` | students | `{ page, strokes }` after undo or clear |
+| `capture_added` | all | `{ n, page, title, at }` when the teacher captures a board page |
 | `counts` | teacher | `{ slide, lost, gotIt, present }` every 5 s |
 | `alert` | teacher | `{ slide, lostPct, title }` when lost / present ≥ 0.3 (tunable) |
 | `caption` | students with captions on, and the teacher | `{ slide, text, isFinal: boolean }` |
@@ -44,7 +45,11 @@ ID token in `auth: { token }` when connecting.
 
 `SlideData` = `{ title: string, summary: string, keyTerms: string[], diagramDescription: string | null }`
 
-`Stroke` = `{ id: string, c: "#rrggbb", w: number, e: boolean (eraser), p: number[] }`. Coordinates
+`Stroke` = `{ id: string, c: "#rrggbb", w: number, e: boolean (eraser), a?: number (see-through, highlighter), p: number[] }`,
+or a text stroke `{ id, k: "t", c, tx: string (≤ 200), fs: font size as a fraction of the board width, p: [x, y] }`.
+Ruler lines, arrows, rectangles and ellipses are ordinary strokes (polylines computed in the browser).
+A described board page's `SlideData` may also carry `writing: [{ text, say }]`: each line written on
+the board, with maths in Unicode (`text`) and as a screen reader should say it (`say`). Coordinates
 `p` are `[x0, y0, x1, y1, ...]` as fractions of a 16:9 board (0..1), `w` is a fraction of the board width.
 
 Rate limit: one tap of each kind per student per slide per 60 s; extra taps are ignored.
@@ -63,6 +68,8 @@ any "Lost" tap flags the slide for that student's recap. One `question` per stud
 | `POST /api/sessions/:id/slides` | teacher | multipart: `pdf` file (max 20 MB) + optional `pages` (page count from PDF.js) → `{ totalSlides }` after Gemini analysis. Errors: 400 `bad_pdf`, 413 `too_large`, 503 `prompt_missing`, 502 `bad_json` / `gemini_failed` |
 | `POST /api/sessions/:id/board` | teacher | `{ color: "white" \| "black" }` → `{ totalSlides: 1, board }`. A class without slides becomes a board class; 409 `has_slides` if slides were uploaded (and slides cannot be uploaded into a board class: 409 `has_board`) |
 | `POST /api/sessions/:id/board/:page/describe` | teacher | multipart: `image` (PNG of the page) → `{ slide, title }` after Gemini (`prompts/board_page.md`); the page is stored as a slide record and `slide_info` is broadcast |
+| `POST /api/sessions/:id/board/:page/capture` | teacher | multipart `image` (PNG, ≤ 8 MB) → 201 `{ n, page, title, at }`; at most 40 per class; broadcasts `capture_added` |
+| `GET /api/sessions/:id/captures/:n.png` | signed-in user | the captured PNG. `GET .../recap` also returns `captures: [{ n, page, title, at, url }]` |
 | `GET /api/sessions/:id/pdf` | signed-in user | the PDF (for PDF.js on student phones) |
 | `POST /api/sessions/:id/end` | teacher | → `{ ok: true }`, starts the after-class job |
 | `GET /api/sessions/:id/recap` | student | → `{ status: "pending" \| "ready", lang?, items: [{ slide, title, text, check: [{ q, a }], audioUrl? }] }` |
@@ -123,6 +130,9 @@ B fills in the wording and translations.
 
 ## Changelog
 
+- **1.3 (15 Dec 2026):** additive. Board tools (highlighter `a`, text strokes `k: "t"`), `writing` in
+  board `SlideData`, captures (`capture_added`, two routes, `captures` in the recap response,
+  stored as `captures/{sessionId}/{n}.png`).
 - **1.2 (15 Dec 2026):** additive. Board classes: `board_*` events, `slide_info`, `board` and
   `boardPage` in `session_state`, the two `/board` routes, `prompts/board_page.md`. Board
   strokes are saved as `boards/{sessionId}.json` (Cloud Storage) with each flush.

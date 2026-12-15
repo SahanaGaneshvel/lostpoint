@@ -74,6 +74,13 @@ export async function getToken(role) {
 
 /* --------------------------------------------------------------------- api */
 
+/** Fetches a signed-in file (e.g. a board capture) and returns an object URL for <img> / download. */
+export async function fetchBlobUrl(role, path) {
+  const res = await fetch(path, { headers: { authorization: `Bearer ${await getToken(role)}` } });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return URL.createObjectURL(await res.blob());
+}
+
 export class ApiError extends Error {
   constructor(status, body) {
     super(body?.message || `HTTP ${status}`);

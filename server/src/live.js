@@ -16,6 +16,19 @@ const STROKE_ID = /^[A-Za-z0-9_-]{1,24}$/;
 /** Cleans one incoming stroke (or a continuation chunk of one). Returns null if unusable. */
 export function cleanStroke(raw) {
   if (!raw || typeof raw !== 'object' || !STROKE_ID.test(String(raw.id || ''))) return null;
+  if (raw.k === 't') {
+    // Text typed on the board: one anchor point (top-left), font size as a fraction of the width.
+    const tx = String(raw.tx || '').replace(/\s+/g, ' ').trim().slice(0, 200);
+    const x = Number(raw.p?.[0]);
+    const y = Number(raw.p?.[1]);
+    const fs = Number(raw.fs);
+    if (!tx || !Number.isFinite(x) || !Number.isFinite(y)) return null;
+    return {
+      id: String(raw.id), k: 't', c: HEX.test(raw.c) ? raw.c : '#111111', tx,
+      fs: Number.isFinite(fs) ? Math.min(0.12, Math.max(0.012, fs)) : 0.03,
+      p: [Math.round(Math.min(1, Math.max(0, x)) * 10000) / 10000, Math.round(Math.min(1, Math.max(0, y)) * 10000) / 10000]
+    };
+  }
   if (!Array.isArray(raw.p) || raw.p.length < 2 || raw.p.length % 2 !== 0 || raw.p.length > 2000) return null;
   const p = [];
   for (const v of raw.p) {
@@ -24,13 +37,16 @@ export function cleanStroke(raw) {
     p.push(Math.round(Math.min(1.05, Math.max(-0.05, n)) * 10000) / 10000);
   }
   const w = Number(raw.w);
-  return {
+  const a = Number(raw.a);
+  const out = {
     id: String(raw.id),
     c: HEX.test(raw.c) ? raw.c : '#111111',
     w: Number.isFinite(w) ? Math.min(0.08, Math.max(0.0008, w)) : 0.004,
     e: Boolean(raw.e),
     p
   };
+  if (Number.isFinite(a) && a < 1) out.a = Math.max(0.1, Math.round(a * 100) / 100); // highlighter
+  return out;
 }
 
 export class LiveSession {
@@ -58,6 +74,7 @@ export class LiveSession {
     this.board = BOARD_COLORS.includes(doc.board) ? doc.board : null; // 'white' | 'black' | null
     this.pages = this.board ? [[]] : []; // pages[n - 1] = strokes on board page n
     this.boardDirty = false;
+    this.captures = Array.isArray(doc.captures) ? doc.captures : []; // [{ n, page, title, at }]
   }
 
   /** Turns this class into a board class with one empty page. */
@@ -91,6 +108,7 @@ export class LiveSession {
     if (!chunk) return null;
     const existing = strokes.findLast((x) => x.id === chunk.id);
     if (existing) {
+      if (existing.k === 't' || chunk.k === 't') return null;
       if (existing.p.length + chunk.p.length > BOARD_LIMITS.pointsPerStroke * 2) return null;
       existing.p.push(...chunk.p);
     } else {
@@ -132,7 +150,8 @@ export class LiveSession {
       title: s.title || '',
       summary: s.summary || '',
       keyTerms: s.keyTerms || [],
-      diagramDescription: s.diagramDescription ?? null
+      diagramDescription: s.diagramDescription ?? null,
+      ...(s.writing?.length ? { writing: s.writing } : {})
     };
   }
 
@@ -146,6 +165,7 @@ export class LiveSession {
       pdfUrl: this.pdfPath ? `/api/sessions/${this.id}/pdf` : null,
       slideTitles: this.slideTitles(),
       board: this.board,
+      captures: this.captures.length,
       boardPage: this.board ? { page: this.slide, strokes: this.boardPage() } : null
     };
   }

@@ -71,6 +71,19 @@ export function validateSlideAnalysis(obj) {
   });
 }
 
+/** Validates the board_page.md output: a slide record plus the writing, line by line. */
+export function validateBoardPage(obj, page) {
+  const [rec] = validateSlideAnalysis({ slides: [{ ...(obj || {}), slide: page }] });
+  const writing = Array.isArray(obj?.writing)
+    ? obj.writing
+      .map((w) => (typeof w === 'string' ? { text: w, say: '' } : w))
+      .filter((w) => w && str(w.text))
+      .map((w) => ({ text: str(w.text, 300), say: str(w.say, 600) }))
+      .slice(0, 40)
+    : [];
+  return { ...rec, slide: page, writing };
+}
+
 /** Validates the recap.md output shape. */
 export function validateRecap(obj) {
   if (!obj || typeof obj !== 'object' || !str(obj.text)) {
@@ -204,13 +217,13 @@ export async function analyseBoardPage({ png, page, transcript }) {
       title: `[mock] Board page ${page}`,
       summary: `[mock] Placeholder description of board page ${page}. Set AI_MODE=real for Gemini output.`,
       keyTerms: ['mock'],
-      diagramDescription: `[mock] The teacher's drawing on page ${page}.`
+      diagramDescription: `[mock] The teacher's drawing on page ${page}.`,
+      writing: [{ text: '[mock] x² + 2x + 1 = 0', say: '[mock] x squared plus 2 x plus 1 equals 0' }]
     };
   }
   const prompt = await loadPrompt('board_page', { page, transcript: transcript ? transcript.slice(-6000) : '(no captions yet)' });
   const obj = await generateJson([{ inlineData: { data: png.toString('base64'), mimeType: 'image/png' } }, { text: prompt }]);
-  const [rec] = validateSlideAnalysis({ slides: [{ ...obj, slide: page }] });
-  return { ...rec, slide: page };
+  return validateBoardPage(obj, page);
 }
 
 /** One recap for (slide, language, mode). */
