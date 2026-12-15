@@ -8,7 +8,7 @@
     'Noto Sans Tamil', 'Noto Sans Devanagari', 'Nirmala UI', sans-serif;
   --mono: ui-monospace, 'SF Mono', 'Cascadia Mono', Consolas, monospace;
 
-  --bg: #f5f5f7;
+  --bg: #f6f3ee;            /* warm paper */
   --bg-elev: #ffffff;
   --fill: #e8e8ed;          /* control tracks */
   --fill-2: #f0f0f3;
@@ -47,10 +47,10 @@
 
 /* Dark presenter theme (teacher). */
 .theme-dark {
-  --bg: #0b0b0f;
-  --bg-elev: #17171c;
-  --fill: #26262d;
-  --fill-2: #1e1e24;
+  --bg: #0e0d0c;            /* warm charcoal, not flat black */
+  --bg-elev: #191715;
+  --fill: #2a2724;
+  --fill-2: #201e1b;
   --line: rgba(255, 255, 255, 0.08);
   --line-strong: #6e6e78;
   --ink: #f5f5f7;
@@ -67,7 +67,7 @@
   --focus: #ff8a5b;
   --solid: #f5f5f7;
   --on-solid: #0b0b0f;
-  --glass: rgba(18, 18, 22, 0.88);
+  --glass: rgba(20, 18, 16, 0.82);
   --shadow-2: 0 2px 6px rgba(0, 0, 0, 0.3), 0 12px 32px rgba(0, 0, 0, 0.35);
   color-scheme: dark;
 }
@@ -284,3 +284,85 @@ kbd {
 :lang(ta) .eyebrow, :lang(hi) .eyebrow, :lang(ta) .display, :lang(hi) .display,
 :lang(ta) .title-xl, :lang(hi) .title-xl { letter-spacing: 0; text-transform: none; }
 :lang(ta) body, :lang(hi) body { line-height: 1.6; }
+
+
+/* ============================================================ atmosphere
+   One quiet, consistent backdrop on every page (inspired by Linear / Vercel / Stripe):
+   a graph-paper grid that fades out, one warm "projector light" from the top, and fine grain.
+   Fixed and non-interactive; removed in high-contrast mode. */
+body::before, body::after { content: ''; position: fixed; inset: 0; pointer-events: none; z-index: -1; }
+body::before {
+  background:
+    radial-gradient(ellipse 70% 55% at 50% -12%, rgba(240, 86, 29, 0.20), transparent 70%),
+    radial-gradient(ellipse 40% 35% at 100% 100%, rgba(240, 86, 29, 0.07), transparent 70%),
+    linear-gradient(to right, rgba(255, 255, 255, 0.045) 1px, transparent 1px) 0 0 / 56px 56px,
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.045) 1px, transparent 1px) 0 0 / 56px 56px;
+  -webkit-mask-image: radial-gradient(ellipse 85% 75% at 50% 20%, #000 35%, transparent 100%);
+  mask-image: radial-gradient(ellipse 85% 75% at 50% 20%, #000 35%, transparent 100%);
+}
+body::after {
+  opacity: 0.05; mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+body:not(.theme-dark)::before {
+  background:
+    radial-gradient(ellipse 80% 50% at 50% -10%, rgba(240, 86, 29, 0.13), transparent 70%),
+    radial-gradient(circle, rgba(60, 40, 20, 0.13) 1px, transparent 1.4px) 0 0 / 22px 22px;
+}
+body:not(.theme-dark)::after { opacity: 0.035; mix-blend-mode: multiply; }
+body.projector-body::before, body.projector-body::after,
+html.lp-contrast body::before, html.lp-contrast body::after { display: none; }
+
+/* Cards: a soft top highlight, and a light that follows the pointer (set by useSpotlight). */
+.card { position: relative; isolation: isolate; }
+.theme-dark .card {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.035), rgba(255, 255, 255, 0) 45%), var(--bg-elev);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 20px 50px -24px rgba(0, 0, 0, 0.7);
+}
+.card::after {
+  content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: -1;
+  opacity: 0; transition: opacity 0.35s var(--ease);
+  background: radial-gradient(420px circle at var(--mx, 50%) var(--my, 50%), rgba(240, 86, 29, 0.10), transparent 60%);
+}
+.card.spot-on::after { opacity: 1; }
+html.lp-contrast .card::after { display: none; }
+
+/* Primary buttons lift a little; accent buttons get a slow sheen. */
+.btn:not(.tinted):not(.ghost):not(:disabled) { transition: transform 0.2s var(--ease), box-shadow 0.2s, background-color 0.2s, opacity 0.2s; }
+.btn:not(.tinted):not(.ghost):not(:disabled):hover { transform: translateY(-1px); box-shadow: 0 10px 24px -10px rgba(240, 86, 29, 0.55); opacity: 1; }
+.btn.sheen { position: relative; overflow: hidden; }
+.btn.sheen::after {
+  content: ''; position: absolute; inset: 0; transform: translateX(-120%);
+  background: linear-gradient(100deg, transparent 30%, rgba(255, 255, 255, 0.35) 50%, transparent 70%);
+  animation: sheen 3.6s var(--ease) 1.2s infinite;
+}
+@keyframes sheen { 0%, 60% { transform: translateX(-120%); } 100% { transform: translateX(120%); } }
+
+/* Gentle staggered entrance for groups of cards. */
+.rise > * { animation: rise 0.6s var(--ease) both; }
+.rise > *:nth-child(2) { animation-delay: 0.07s; }
+.rise > *:nth-child(3) { animation-delay: 0.14s; }
+.rise > *:nth-child(4) { animation-delay: 0.21s; }
+.rise > *:nth-child(5) { animation-delay: 0.28s; }
+@keyframes rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .btn.sheen::after, .rise > * { animation: none; }
+  .btn:hover { transform: none !important; }
+}
+html.lp-reduce-motion .btn.sheen::after, html.lp-reduce-motion .rise > * { animation: none; }
+
+/* RevealHeading */
+.reveal-h { overflow-wrap: break-word; }
+.rw-wrap { display: inline-block; overflow: hidden; vertical-align: top; padding-bottom: 0.34em; margin-bottom: -0.34em; }
+.rw { display: inline-block; position: relative; }
+.rw-mark { color: var(--accent-ink); }
+.theme-dark .rw-mark { color: #ff7a45; }
+.rw-line { position: absolute; left: -2%; width: 104%; bottom: -0.16em; height: 0.32em; overflow: visible; color: var(--accent); }
+html.lp-contrast .rw-mark { color: var(--accent-ink); }
+
+/* HandSignal */
+.hand-signal { position: relative; display: inline-grid; place-items: center; width: var(--hs); height: var(--hs); }
+.hs-mark { width: 100%; height: 100%; position: relative; z-index: 1; filter: drop-shadow(0 10px 24px rgba(240, 86, 29, 0.35)); }
+.hs-ring { position: absolute; inset: 0; border-radius: 22px; border: 2px solid var(--accent); }
+html.lp-contrast .hs-ring { display: none; }

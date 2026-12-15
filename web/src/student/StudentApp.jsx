@@ -5,7 +5,7 @@ import { isTyping, useAnnouncer } from '../lib/a11y.js';
 import { connectSocket, loadPdf, signInStudent } from '../lib/client.js';
 import { downloadText } from '../lib/download.js';
 import {
-  Announcer, DisplayMenu, Icon, LivePill, Logo, Screen, Segmented, SlideCanvas, SwitchRow, spring
+  Announcer, DisplayMenu, HandSignal, Icon, LivePill, Logo, RevealHeading, Screen, Segmented, SlideCanvas, SwitchRow, spring
 } from '../ui/components.jsx';
 
 const PREFS_KEY = 'lp.studentPrefs';
@@ -233,10 +233,9 @@ function JoinView({ code, setCode, prefs, setPrefs, error, joining, onSubmit }) 
       </header>
       <main id="main" tabIndex={-1} className="join-main">
         <div className="join-hero">
-          <motion.div className="hero-orb" aria-hidden="true"
-            animate={{ scale: [1, 1.08, 1], rotate: [0, 8, 0] }} transition={{ duration: 8, repeat: Infinity, ease: 'easeInOut' }} />
+          <HandSignal size={64} />
           <p className="eyebrow">{t('app.tagline')}</p>
-          <h1 className="display">{t('join.heading')}</h1>
+          <RevealHeading className="display" text={t('join.heading')} />
           <p className="lead">{t('join.sub')}</p>
         </div>
 

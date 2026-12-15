@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme-default="light">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -9,6 +9,7 @@
   <title>Raise</title>
 </head>
 <body>
+  <script>try{var t=(JSON.parse(localStorage.getItem('lp.a11y')||'{}').theme)||'auto',d=document.documentElement.dataset.themeDefault||'light';if((t==='auto'?d:t)==='dark')document.body.classList.add('theme-dark');else document.body.classList.remove('theme-dark')}catch(e){}</script>
   <div id="root"></div>
   <script type="module" src="/src/student/main.jsx"></script>
 </body>

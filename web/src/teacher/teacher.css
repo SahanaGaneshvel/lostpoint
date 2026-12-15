@@ -79,7 +79,7 @@
   padding: 8px; box-shadow: 0 30px 60px -20px rgba(40, 25, 10, 0.5);
 }
 .fp-notch { position: absolute; top: 12px; left: 50%; width: 46px; height: 12px; margin-left: -23px; border-radius: 99px; background: #000; z-index: 2; }
-.fp-screen { position: relative; height: 100%; border-radius: 23px; background: #fafaf8; padding: 30px 12px 12px; display: grid; align-content: start; gap: 7px; overflow: hidden; }
+.fp-screen { position: relative; height: 100%; border-radius: 23px; background: #fafaf8; color: #1d1d1f; padding: 30px 12px 12px; display: grid; align-content: start; gap: 7px; overflow: hidden; }
 .fp-k { font-size: 0.5625rem; color: #888; font-weight: 600; }
 .fp-slide { aspect-ratio: 16/9; border-radius: 6px; background: #fff; border: 1px solid #e8e6e1; padding: 8px; display: grid; gap: 4px; align-content: start; }
 .fp-slide span { height: 4px; border-radius: 2px; background: #e4e1db; }
@@ -326,3 +326,28 @@ body.projector-body { background: #000; }
 .pj-hint { position: absolute; bottom: 24px; left: 50%; transform: translateX(-50%); background: rgba(30,30,36,0.92); color: #fff; padding: 10px 18px; border-radius: 99px; font-size: 1rem; white-space: nowrap; }
 .proj-btn { justify-self: start; margin-top: 4px; }
 @media (max-width: 800px) { .pj-join { grid-template-columns: 1fr; justify-items: center; text-align: center; } }
+
+/* ---------------------------------------------------------------- steps */
+.create-wrap { display: grid; gap: 22px; justify-items: center; width: min(560px, 100%); }
+.steps { list-style: none; margin: 0; padding: 0; display: flex; align-items: center; gap: 10px; width: 100%; }
+.lobby-main > .steps { grid-column: 1 / -1; max-width: 640px; justify-self: center; }
+.step { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; color: var(--ink-3); font-size: 0.875rem; font-weight: 600; }
+.step:last-child { flex: 0 0 auto; }
+.step-dot { display: grid; place-items: center; width: 26px; height: 26px; flex: none; border-radius: 50%; border: 1px solid var(--line-strong); font: 700 0.75rem/1 var(--mono); color: var(--ink-2); background: var(--bg); }
+.step.done .step-dot { background: var(--ok); border-color: var(--ok); color: #fff; }
+.step.now .step-dot { background: var(--accent); border-color: var(--accent); color: #fff; box-shadow: 0 0 0 5px rgba(240, 86, 29, 0.18); }
+.step.now { color: var(--ink); }
+.step-label { white-space: nowrap; }
+.step-line { flex: 1; height: 2px; border-radius: 2px; background: var(--fill); overflow: hidden; min-width: 16px; }
+.step-line i { display: block; height: 100%; background: var(--ok); }
+@media (max-width: 640px) { .step:not(.now) .step-label { display: none; } }
+
+/* ------------------------------------------------------- light teacher theme */
+body:not(.theme-dark) .google-btn { border: 1px solid #d6d1c8; }
+body:not(.theme-dark) .film { background: #1c1a17; color: #f2efe9; }
+body:not(.theme-dark) .film-title { color: #b8b0a3; }
+body:not(.theme-dark) .film-steps span { background: rgba(255, 255, 255, 0.08); color: #b8b0a3; }
+body:not(.theme-dark) .film-steps span.on { background: #f2efe9; color: #1c1a17; }
+body:not(.theme-dark) .film-laptop { border-color: #34302b; }
+body:not(.theme-dark) .stage-frame { box-shadow: 0 1px 0 rgba(0, 0, 0, 0.04), 0 24px 60px -24px rgba(60, 40, 20, 0.35); border: 1px solid var(--line); }
+body:not(.theme-dark) .card { box-shadow: 0 1px 2px rgba(60, 40, 20, 0.05), 0 12px 32px -16px rgba(60, 40, 20, 0.18); }

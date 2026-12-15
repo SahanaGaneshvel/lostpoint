@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useStrings, usePageTitle } from '../lib/i18n.jsx';
 import { api, signInStudent } from '../lib/client.js';
-import { DisplayMenu, Icon, Logo, Screen, spring, softSpring } from '../ui/components.jsx';
+import { DisplayMenu, HandSignal, Icon, Logo, RevealHeading, Screen, spring, softSpring } from '../ui/components.jsx';
 import { downloadText, fileSlug, notesToText } from '../lib/download.js';
 
 const POLL_MS = 3000;
@@ -77,7 +77,9 @@ export default function RecapApp() {
       <main id="main" tabIndex={-1} className="r-main">
         <div className="r-hero">
           <p className="eyebrow">{t('recap.pageTitle')}</p>
-          <h1 className="display" ref={headingRef} tabIndex={-1}>{t('recap.heading')}</h1>
+          <h1 className="sr-only" ref={headingRef} tabIndex={-1}>{t('recap.heading')}</h1>
+          <HandSignal size={56} />
+          <RevealHeading as="p" className="display" text={t('recap.heading')} />
           <div role="status" aria-live="polite">
             <AnimatePresence mode="wait">
               <motion.p key={status} className="lead" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>

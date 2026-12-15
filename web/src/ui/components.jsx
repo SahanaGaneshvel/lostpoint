@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { Fragment, useEffect, useId, useRef, useState } from 'react';
 import { AnimatePresence, motion, useSpring, useTransform, MotionConfig } from 'motion/react';
 import { useStrings } from '../lib/i18n.jsx';
 import { useDisplayPrefs } from '../lib/a11y.js';
@@ -9,7 +9,61 @@ export const softSpring = { type: 'spring', stiffness: 220, damping: 28 };
 
 /** Respects the OS "reduce motion" setting for every animation below it. */
 export function MotionRoot({ children }) {
+  useSpotlight();
   return <MotionConfig reducedMotion="user" transition={spring}>{children}</MotionConfig>;
+}
+
+/** Cards glow softly where the pointer is (Linear-style). One listener for the whole page. */
+function useSpotlight() {
+  useEffect(() => {
+    if (matchMedia('(pointer: coarse)').matches) return undefined;
+    let last = null;
+    const onMove = (e) => {
+      const card = e.target.closest?.('.card');
+      if (last && last !== card) last.classList.remove('spot-on');
+      last = card;
+      if (!card) return;
+      const r = card.getBoundingClientRect();
+      card.style.setProperty('--mx', `${e.clientX - r.left}px`);
+      card.style.setProperty('--my', `${e.clientY - r.top}px`);
+      card.classList.add('spot-on');
+    };
+    const onLeave = () => { last?.classList.remove('spot-on'); last = null; };
+    document.addEventListener('pointermove', onMove, { passive: true });
+    document.addEventListener('pointerleave', onLeave);
+    return () => { document.removeEventListener('pointermove', onMove); document.removeEventListener('pointerleave', onLeave); };
+  }, []);
+}
+
+/**
+ * A heading whose words rise in one by one, with a hand-drawn underline that draws itself
+ * under one word (the longest, so it works in English, Tamil and Hindi).
+ */
+export function RevealHeading({ text, className = '', as = 'h1', id }) {
+  const H = as;
+  const words = String(text).split(' ');
+  const mark = words.reduce((best, w, i) => (w.replace(/[^\p{L}]/gu, '').length > words[best].replace(/[^\p{L}]/gu, '').length ? i : best), 0);
+  return (
+    <H className={`reveal-h ${className}`} id={id} aria-label={text}>
+      {words.map((w, i) => (
+        <Fragment key={i}>
+        <span className="rw-wrap" aria-hidden="true">
+          <motion.span className={`rw ${i === mark ? 'rw-mark' : ''}`} initial={{ y: '110%', opacity: 0 }} animate={{ y: 0, opacity: 1 }}
+            transition={{ type: 'spring', stiffness: 260, damping: 26, delay: 0.08 + i * 0.06 }}>
+            {w}
+            {i === mark && (
+              <svg className="rw-line" viewBox="0 0 200 14" preserveAspectRatio="none" aria-hidden="true">
+                <motion.path d="M3 9 C 40 3, 90 3, 120 7 S 180 12, 197 5" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round"
+                  initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 0.9, ease: [0.65, 0, 0.35, 1], delay: 0.5 + words.length * 0.06 }} />
+              </svg>
+            )}
+          </motion.span>
+        </span>
+        {i < words.length - 1 ? ' ' : ''}
+        </Fragment>
+      ))}
+    </H>
+  );
 }
 
 /** Fade-and-rise container for each screen. */
@@ -50,6 +104,31 @@ export function Logo({ label }) {
         </motion.g>
       </svg>
       <span className="logo-text">{label}</span>
+    </span>
+  );
+}
+
+/** The Raise hand, waving now and then, with soft rings: "a raised hand, noticed". Decorative. */
+export function HandSignal({ size = 76 }) {
+  return (
+    <span className="hand-signal" style={{ '--hs': `${size}px` }} aria-hidden="true">
+      {[0, 1, 2].map((i) => (
+        <motion.i key={i} className="hs-ring" initial={{ scale: 0.8, opacity: 0 }}
+          animate={{ scale: [0.8, 2.1], opacity: [0.45, 0] }}
+          transition={{ duration: 2.8, repeat: Infinity, delay: i * 0.93, ease: 'easeOut' }} />
+      ))}
+      <motion.svg className="hs-mark" viewBox="0 0 64 64" initial={{ y: 12, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={softSpring}>
+        <rect width="64" height="64" rx="18" fill="#F0561D" />
+        <motion.g fill="#fff" style={{ transformOrigin: '32px 50px' }}
+          animate={{ rotate: [-10, -22, -2, -14, -10, -10] }}
+          transition={{ duration: 3.2, times: [0, 0.1, 0.2, 0.3, 0.4, 1], repeat: Infinity, repeatDelay: 1.5, ease: 'easeInOut' }}>
+          <rect x="19.5" y="13" width="7.6" height="26" rx="3.8" />
+          <rect x="28.4" y="8" width="7.6" height="30" rx="3.8" />
+          <rect x="37.3" y="11" width="7.6" height="27" rx="3.8" />
+          <rect x="46.2" y="18" width="7" height="21" rx="3.5" />
+          <path d="M19.5 30 H53.2 V41 C53.2 50.5 46 57 37 57 H34 C28 57 24.5 54.5 21.5 50 L11.5 36.5 C10 34.4 10.6 31.6 12.8 30.4 C14.7 29.4 17 29.9 18.3 31.6 L19.5 33.2 Z" />
+        </motion.g>
+      </motion.svg>
     </span>
   );
 }
@@ -137,6 +216,8 @@ export function DisplayMenu({ hint }) {
             initial={{ opacity: 0, scale: 0.94, y: -6 }} animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.96, y: -4, transition: { duration: 0.12 } }}
           >
+            <Segmented legend={t('a11y.theme')} name="lp-theme" value={prefs.theme} onChange={(v) => toggle('theme', v)}
+              options={[{ value: 'auto', label: t('a11y.themeAuto') }, { value: 'light', label: t('a11y.themeLight') }, { value: 'dark', label: t('a11y.themeDark') }]} />
             <SwitchRow title={t('a11y.contrast')} checked={prefs.contrast} onChange={() => toggle('contrast')} />
             <SwitchRow title={t('a11y.dyslexia')} checked={prefs.dyslexia} onChange={() => toggle('dyslexia')} />
             <SwitchRow title={t('a11y.large')} checked={prefs.large} onChange={() => toggle('large')} />

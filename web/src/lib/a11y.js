@@ -2,7 +2,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 const KEY = 'lp.a11y';
-const DEFAULTS = { contrast: false, dyslexia: false, large: false };
+const DEFAULTS = { contrast: false, dyslexia: false, large: false, theme: 'auto' };
+
+/** 'auto' follows the page: teacher screens are dark, student screens light (index.html sets data-theme-default). */
+export function applyTheme(theme) {
+  const def = document.documentElement.dataset.themeDefault || 'light';
+  const dark = (theme === 'auto' || !theme ? def : theme) === 'dark';
+  document.body.classList.toggle('theme-dark', dark);
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#0E0D0C' : '#F6F3EE');
+}
 
 function read() {
   try {
@@ -19,9 +27,10 @@ export function useDisplayPrefs() {
     cl.toggle('lp-contrast', prefs.contrast);
     cl.toggle('lp-dyslexia', prefs.dyslexia);
     cl.toggle('lp-large', prefs.large);
+    applyTheme(prefs.theme);
     localStorage.setItem(KEY, JSON.stringify(prefs));
   }, [prefs]);
-  const toggle = useCallback((k) => setPrefs((p) => ({ ...p, [k]: !p[k] })), []);
+  const toggle = useCallback((k, v) => setPrefs((p) => ({ ...p, [k]: v === undefined ? !p[k] : v })), []);
   return [prefs, toggle];
 }
 

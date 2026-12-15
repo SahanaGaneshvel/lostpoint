@@ -8,7 +8,7 @@ import {
   api, connectSocket, currentUser, devMode, loadPdf, signInTeacher, signOut, startMic
 } from '../lib/client.js';
 import {
-  AnimatedNumber, DisplayMenu, Icon, LivePill, Logo, Screen, SlideCanvas, spring, softSpring
+  AnimatedNumber, DisplayMenu, Icon, LivePill, Logo, RevealHeading, Screen, SlideCanvas, spring, softSpring
 } from '../ui/components.jsx';
 
 const SESSION_KEY = 'lp.teacherSession';
@@ -39,7 +39,6 @@ export default function TeacherApp() {
   const pdfUrlRef = useRef(null);
   const slideRef = useRef(1);
 
-  useEffect(() => { document.body.classList.add('theme-dark'); }, []);
   useEffect(() => { sessRef.current = sess; }, [sess]);
 
   /* -------------------------------------------------------------- socket */
@@ -260,7 +259,7 @@ function SignIn({ onSignIn, error }) {
         <div className="signin-form">
           <div className="signin-top"><Logo label={t('app.name')} /><DisplayMenu hint={t('teacher.shortcuts')} /></div>
           <div className="signin-copy">
-            <h1 className="signin-h">{t('teacher.signInHeading')}</h1>
+            <RevealHeading className="signin-h" text={t('teacher.signInHeading')} />
             <p className="signin-lead">{t('teacher.signInText')}</p>
           </div>
           <div className="signin-box">
@@ -431,8 +430,10 @@ function Create({ user, onCreate, onSignOut, error, setError }) {
     <Screen className="t-screen create">
       <TopBar onSignOut={onSignOut}>{user?.name && <span className="muted hide-sm">{user.name}</span>}</TopBar>
       <main id="main" tabIndex={-1} className="center-main">
+        <div className="create-wrap">
+        <Steps current={1} />
         <motion.form className="create-card card glass" onSubmit={submit} initial={{ scale: 0.97 }} animate={{ scale: 1 }}>
-          <h1 className="title-xl">{t('teacher.createHeading')}</h1>
+          <RevealHeading className="title-xl" text={t('teacher.createHeading')} />
           <div className="field">
             <label className="field-label" htmlFor="class-title">{t('teacher.titleLabel')}</label>
             <input id="class-title" className="input big" value={title} maxLength={120} autoComplete="off" autoFocus
@@ -445,6 +446,7 @@ function Create({ user, onCreate, onSignOut, error, setError }) {
             {busy && <span className="spinner" aria-hidden="true" />}{t('teacher.create')} <Icon name="right" />
           </motion.button>
         </motion.form>
+        </div>
       </main>
     </Screen>
   );
@@ -511,7 +513,8 @@ function Lobby({ sess, present, online, onSignOut, onUploaded, totalSlides, onSt
   return (
     <Screen className="t-screen lobby">
       <TopBar onSignOut={onSignOut}><LivePill online={online} /></TopBar>
-      <main id="main" tabIndex={-1} className="lobby-main">
+      <main id="main" tabIndex={-1} className="lobby-main rise">
+        <Steps current={totalSlides > 0 ? 3 : 2} />
         <section className="join-panel card" aria-labelledby="code-h">
           <p className="eyebrow">{sess.title}</p>
           <h1 id="code-h" className="sr-only">{t('teacher.codeHeading')}</h1>
@@ -614,6 +617,27 @@ function ReadyPanel({ totalSlides, present, onStart }) {
         </motion.button>
       </div>
     </motion.section>
+  );
+}
+
+/** Where the teacher is in setting up a class: name it → students join + slides → teach. */
+function Steps({ current }) {
+  const { t } = useStrings();
+  const steps = [t('teacher.step1'), t('teacher.step2'), t('teacher.step3')];
+  return (
+    <ol className="steps" aria-label={t('teacher.stepsLabel')}>
+      {steps.map((label, i) => {
+        const n = i + 1;
+        const state = n < current ? 'done' : n === current ? 'now' : 'todo';
+        return (
+          <li key={n} className={`step ${state}`} aria-current={state === 'now' ? 'step' : undefined}>
+            <span className="step-dot" aria-hidden="true">{state === 'done' ? <Icon name="check" size={14} /> : n}</span>
+            <span className="step-label">{label}</span>
+            {n < steps.length && <span className="step-line" aria-hidden="true"><motion.i initial={{ width: 0 }} animate={{ width: n < current ? '100%' : '0%' }} transition={softSpring} /></span>}
+          </li>
+        );
+      })}
+    </ol>
   );
 }
 
@@ -724,7 +748,7 @@ function Present({ sess, state, pdf, online, counts, history, titles, onProjecto
           <HardSlides total={totalSlides} current={slide} history={history} titles={titles} goTo={goTo} />
         </section>
 
-        <aside className="side">
+        <aside className="side rise">
           <NowCard slide={slide} counts={counts} title={titles[slide]} />
 
           
@@ -946,11 +970,12 @@ function Ended({ history, total, onNew }) {
       <TopBar />
       <main id="main" className="center-main">
         <div className="create-card card glass">
-          <h1 className="title-xl" ref={ref} tabIndex={-1}>{t('teacher.endedHeading')}</h1>
+          <h1 className="sr-only" ref={ref} tabIndex={-1}>{t('teacher.endedHeading')}</h1>
+          <RevealHeading as="p" className="title-xl" text={t('teacher.endedHeading')} />
           <p className="lead">{t('teacher.endedText')}</p>
           {top.length > 0 && (
             <div className="top-slides">
-              <p className="eyebrow">{t('teacher.timeline')}</p>
+              <p className="side-title">{t('teacher.hardHeading')}</p>
               <ul>
                 {top.map((h, i) => (
                   <li key={h.n}>

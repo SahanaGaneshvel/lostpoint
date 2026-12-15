@@ -200,7 +200,15 @@
     "projector.keys": "Press F for full screen · ← → change slides",
     "projector.scan": "Scan to join the class",
     "projector.joinAt": "or go to",
-    "projector.ended": "Class has ended. Your recap is on your phone."
+    "projector.ended": "Class has ended. Your recap is on your phone.",
+    "teacher.step1": "Name the class",
+    "teacher.step2": "Students join · add slides",
+    "teacher.step3": "Teach",
+    "teacher.stepsLabel": "Setting up your class",
+    "a11y.theme": "Theme",
+    "a11y.themeAuto": "Auto",
+    "a11y.themeLight": "Light",
+    "a11y.themeDark": "Dark"
   },
   "ta": {
     "app.name": "Raise",
@@ -403,7 +411,15 @@
     "projector.keys": "முழுத் திரைக்கு F · ஸ்லைடுகளை மாற்ற ← →",
     "projector.scan": "வகுப்பில் சேர ஸ்கேன் செய்யுங்கள்",
     "projector.joinAt": "அல்லது இங்கே செல்லுங்கள்:",
-    "projector.ended": "வகுப்பு முடிந்தது. உங்கள் ரீகேப் உங்கள் போனில் உள்ளது."
+    "projector.ended": "வகுப்பு முடிந்தது. உங்கள் ரீகேப் உங்கள் போனில் உள்ளது.",
+    "teacher.step1": "வகுப்புக்குப் பெயர்",
+    "teacher.step2": "மாணவர்கள் சேர்தல் · ஸ்லைடுகள்",
+    "teacher.step3": "கற்பித்தல்",
+    "teacher.stepsLabel": "உங்கள் வகுப்பைத் தயார் செய்தல்",
+    "a11y.theme": "தீம்",
+    "a11y.themeAuto": "தானியங்கி",
+    "a11y.themeLight": "வெளிர்",
+    "a11y.themeDark": "இருள்"
   },
   "hi": {
     "app.name": "Raise",
@@ -606,6 +622,14 @@
     "projector.keys": "फ़ुल स्क्रीन के लिए F · स्लाइड बदलने के लिए ← →",
     "projector.scan": "क्लास से जुड़ने के लिए स्कैन करें",
     "projector.joinAt": "या यहाँ जाएँ:",
-    "projector.ended": "क्लास खत्म हो गई। आपका रीकैप आपके फ़ोन पर है।"
+    "projector.ended": "क्लास खत्म हो गई। आपका रीकैप आपके फ़ोन पर है।",
+    "teacher.step1": "क्लास का नाम",
+    "teacher.step2": "छात्र जुड़ें · स्लाइड्स",
+    "teacher.step3": "पढ़ाएँ",
+    "teacher.stepsLabel": "आपकी क्लास की तैयारी",
+    "a11y.theme": "थीम",
+    "a11y.themeAuto": "ऑटो",
+    "a11y.themeLight": "लाइट",
+    "a11y.themeDark": "डार्क"
   }
 }
