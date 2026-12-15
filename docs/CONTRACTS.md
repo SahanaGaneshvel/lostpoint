@@ -1,4 +1,4 @@
-# LostPoint — contracts
+# Raise (LostPoint) — contracts
 
 **Version: 1.1 (10 December 2026)** · v1.1 changes are additive; see the changelog at the end.
 Change this file only as described in AGENTS.md section 2: bump the version, log it in

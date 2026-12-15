@@ -1,4 +1,4 @@
-# LostPoint — project overview
+# Raise (LostPoint) — project overview
 
 ## Hackathon facts
 

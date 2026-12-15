@@ -1,4 +1,4 @@
-# LostPoint — handoff log
+# Raise (LostPoint) — handoff log
 
 Each person appends one entry at the end of every session.
 Newest entry at the top. Keep it short; the next agent reads this first.

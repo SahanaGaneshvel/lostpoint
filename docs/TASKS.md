@@ -1,4 +1,4 @@
-# LostPoint — task board
+# Raise (LostPoint) — task board
 
 Status: `todo` · `doing` · `review` · `done` · `blocked`.
 Update the status at the end of every session. Add new tasks at the bottom of the right day.

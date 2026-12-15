@@ -1,4 +1,4 @@
-# LostPoint — decisions
+# Raise (LostPoint) — decisions
 
 One line per decision, newest at the top. Contract changes always go here.
 
