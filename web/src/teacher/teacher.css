@@ -97,6 +97,13 @@ html.lp-contrast .signin-copy .display { color: #fff; background: none; }
 .slide-stack .ink { fill: #d9d6cf; }
 .slide-stack .ink-accent { fill: var(--accent); }
 
+.ready-card { display: flex; align-items: center; gap: 22px; padding: 22px 24px; border-radius: 18px; border: 1px solid var(--line-strong); background: var(--fill-2); }
+.ready-card .drop-title { display: inline-flex; align-items: center; gap: 8px; }
+.ready-card .drop-title svg { color: var(--ok); }
+.start-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; padding-top: 4px; }
+.start-count { display: inline-flex; align-items: center; gap: 10px; font-weight: 600; font-size: 1.125rem; }
+.start-btn { --h: 56px; padding: 0 1.75rem; font-size: 1.0625rem; background: var(--accent); color: #fff; }
+
 .next-steps { padding: 4px 4px 0; }
 .next-h { font-size: 0.8125rem; font-weight: 600; color: var(--ink-3, var(--ink-2)); margin-bottom: 8px; }
 .next-steps ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; counter-reset: step; }
@@ -125,6 +132,8 @@ html.lp-contrast .signin-copy .display { color: #fff; background: none; }
   .drop { padding: 18px; }
   .drop-inner { flex-direction: column; text-align: center; gap: 14px; }
   .drop-text { justify-items: center; }
+  .ready-card { flex-direction: column; text-align: center; padding: 18px; }
+  .start-btn { width: 100%; }
   .present-main { padding: 12px 12px 20px; gap: 14px; }
   .stage-frame { border-radius: 14px; }
   .create-card { padding: 24px; }

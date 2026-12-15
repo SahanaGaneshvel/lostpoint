@@ -11,6 +11,9 @@ import {
 } from '../ui/components.jsx';
 
 const SESSION_KEY = 'lp.teacherSession';
+// The teacher decides when the class starts; remembered per session so a refresh mid-class stays in the presenter.
+const startedKey = (id) => `lp.started.${id}`;
+const isStarted = (id) => !!id && sessionStorage.getItem(startedKey(id)) === '1';
 
 export default function TeacherApp() {
   const { t } = useStrings();
@@ -53,15 +56,11 @@ export default function TeacherApp() {
       setSess((p) => (p ? { ...p, title: st.title } : p));
       slideRef.current = st.slide;
       setState({ slide: st.slide, totalSlides: st.totalSlides, slideData: st.slideData });
-      if (!st.totalSlides) {
-        setView('lobby');
-        return;
-      }
-      if (st.pdfUrl && st.pdfUrl !== pdfUrlRef.current) {
+      if (st.totalSlides && st.pdfUrl && st.pdfUrl !== pdfUrlRef.current) {
         pdfUrlRef.current = st.pdfUrl;
         loadPdf(st.pdfUrl, 'teacher').then(setPdf).catch(() => setError(t('teacher.errPdfLoad')));
       }
-      setView('present');
+      setView(st.totalSlides && isStarted(sessRef.current?.sessionId) ? 'present' : 'lobby');
     });
     s.on('counts', (c) => {
       setHistory((h) => ({ ...h, [c.slide]: { lost: c.lost, gotIt: c.gotIt } }));
@@ -170,6 +169,8 @@ export default function TeacherApp() {
         {view === 'create' && <Create key="create" user={user} onCreate={onCreate} onSignOut={onSignOut} error={error} setError={setError} />}
         {view === 'lobby' && sess && (
           <Lobby key="lobby" sess={sess} present={counts.present} online={online} onSignOut={onSignOut}
+            totalSlides={state.totalSlides}
+            onStart={() => { sessionStorage.setItem(startedKey(sess.sessionId), '1'); setView('present'); }}
             onUploaded={(localPdf) => { setPdf(localPdf); pdfUrlRef.current = `/api/sessions/${sess.sessionId}/pdf`; }} />
         )}
         {view === 'present' && sess && (
@@ -325,7 +326,7 @@ function Create({ user, onCreate, onSignOut, error, setError }) {
 
 /* ================================================================= lobby */
 
-function Lobby({ sess, present, online, onSignOut, onUploaded }) {
+function Lobby({ sess, present, online, onSignOut, onUploaded, totalSlides, onStart }) {
   const { t } = useStrings();
   const url = `${location.origin}/student/?code=${sess.code}`;
   const [qr, setQr] = useState('');
@@ -395,6 +396,9 @@ function Lobby({ sess, present, online, onSignOut, onUploaded }) {
           </div>
         </section>
 
+        {totalSlides > 0 ? (
+          <ReadyPanel totalSlides={totalSlides} present={present} onStart={onStart} />
+        ) : (
         <section className="upload-panel" aria-labelledby="upload-h">
           <h2 id="upload-h" className="title-l">{t('teacher.uploadHeading')}</h2>
           <p className="muted upload-sub">{t('teacher.lobbyHint')}</p>
@@ -439,8 +443,38 @@ function Lobby({ sess, present, online, onSignOut, onUploaded }) {
           <p role="status" aria-live="polite" className="sr-only">{status}</p>
           {err && <p className="error-text" role="alert">{err}</p>}
         </section>
+        )}
       </main>
     </Screen>
+  );
+}
+
+function ReadyPanel({ totalSlides, present, onStart }) {
+  const { t } = useStrings();
+  const btnRef = useRef(null);
+  useEffect(() => { btnRef.current?.focus(); }, []);
+  return (
+    <motion.section className="upload-panel ready-panel" aria-labelledby="ready-h"
+      initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={spring}>
+      <h2 id="ready-h" className="title-l">{t('teacher.readyHeading')}</h2>
+      <p className="muted upload-sub">{t('teacher.readyHint')}</p>
+      <div className="ready-card">
+        <SlideStack />
+        <div className="drop-text">
+          <p className="drop-title"><Icon name="check" /> {t('teacher.slidesReady', { n: totalSlides })}</p>
+          <p className="muted">{t('teacher.slidesReadySub')}</p>
+        </div>
+      </div>
+      <div className="start-row">
+        <p className="start-count" role="status">
+          <span className="joined-dot" aria-hidden="true" />
+          {present === 1 ? t('teacher.studentsWaitingOne') : t('teacher.studentsWaiting', { n: present })}
+        </p>
+        <motion.button ref={btnRef} type="button" className="btn start-btn" onClick={onStart} whileTap={{ scale: 0.97 }}>
+          {t('teacher.startClass')} <Icon name="right" />
+        </motion.button>
+      </div>
+    </motion.section>
   );
 }
 

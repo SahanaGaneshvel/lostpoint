@@ -159,7 +159,12 @@
     "teacher.nextHeading": "What happens next",
     "teacher.next1": "Gemini reads every slide once. It takes about 10 seconds.",
     "teacher.next2": "Each student gets a plain description of the slide on their phone.",
-    "teacher.next3": "Present with the ← → keys. Every phone follows you."
+    "teacher.next3": "Present with the ← → keys. Every phone follows you.",
+    "teacher.readyHeading": "Your slides are ready",
+    "teacher.readyHint": "Start when enough students have joined. Take as long as you need.",
+    "teacher.slidesReady": "{n} slides read",
+    "teacher.slidesReadySub": "Students who join now already see slide 1 and its description.",
+    "teacher.startClass": "Start class"
   },
   "ta": {
     "app.name": "Raise",
@@ -321,7 +326,12 @@
     "teacher.nextHeading": "அடுத்து என்ன நடக்கும்",
     "teacher.next1": "Gemini ஒவ்வொரு ஸ்லைடையும் ஒருமுறை படிக்கும். சுமார் 10 விநாடிகள் ஆகும்.",
     "teacher.next2": "ஒவ்வொரு மாணவரின் போனிலும் ஸ்லைடின் எளிய விளக்கம் வரும்.",
-    "teacher.next3": "← → விசைகளால் ஸ்லைடுகளை மாற்றுங்கள். எல்லா போன்களும் உங்களைப் பின்தொடரும்."
+    "teacher.next3": "← → விசைகளால் ஸ்லைடுகளை மாற்றுங்கள். எல்லா போன்களும் உங்களைப் பின்தொடரும்.",
+    "teacher.readyHeading": "உங்கள் ஸ்லைடுகள் தயார்",
+    "teacher.readyHint": "போதுமான மாணவர்கள் சேர்ந்ததும் தொடங்குங்கள். அவசரம் இல்லை.",
+    "teacher.slidesReady": "{n} ஸ்லைடுகள் படிக்கப்பட்டன",
+    "teacher.slidesReadySub": "இப்போது சேரும் மாணவர்கள் ஸ்லைடு 1-ஐயும் அதன் விளக்கத்தையும் பார்க்கலாம்.",
+    "teacher.startClass": "வகுப்பைத் தொடங்கு"
   },
   "hi": {
     "app.name": "Raise",
@@ -483,6 +493,11 @@
     "teacher.nextHeading": "आगे क्या होगा",
     "teacher.next1": "Gemini हर स्लाइड को एक बार पढ़ता है। इसमें लगभग 10 सेकंड लगते हैं।",
     "teacher.next2": "हर छात्र के फ़ोन पर स्लाइड का आसान विवरण आएगा।",
-    "teacher.next3": "← → कुंजियों से स्लाइड बदलें। हर फ़ोन आपके साथ चलेगा।"
+    "teacher.next3": "← → कुंजियों से स्लाइड बदलें। हर फ़ोन आपके साथ चलेगा।",
+    "teacher.readyHeading": "आपकी स्लाइड्स तैयार हैं",
+    "teacher.readyHint": "जब काफ़ी छात्र जुड़ जाएँ तब शुरू करें। कोई जल्दी नहीं।",
+    "teacher.slidesReady": "{n} स्लाइड्स पढ़ी गईं",
+    "teacher.slidesReadySub": "अभी जुड़ने वाले छात्र स्लाइड 1 और उसका विवरण देख सकते हैं।",
+    "teacher.startClass": "क्लास शुरू करें"
   }
 }
