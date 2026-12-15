@@ -408,23 +408,34 @@ function Lobby({ sess, present, online, onSignOut, onUploaded }) {
             <AnimatePresence mode="wait">
               {busy ? (
                 <motion.div key="busy" className="drop-inner" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-                  <Orbit />
-                  <p className="drop-title">{t('teacher.analysing')}</p>
-                  <p className="muted">{t('teacher.analysingHint')}</p>
-                  <div className="shimmer" aria-hidden="true"><span /></div>
+                  <SlideStack reading />
+                  <div className="drop-text">
+                    <p className="drop-title">{t('teacher.analysing')}</p>
+                    <p className="muted">{t('teacher.analysingHint')}</p>
+                  </div>
                 </motion.div>
               ) : (
                 <motion.div key="idle" className="drop-inner" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-                  <motion.span className="drop-icon" animate={{ y: drag ? -6 : 0 }}><Icon name="upload" size={28} /></motion.span>
-                  <p className="drop-title">{t('teacher.dropHere')}</p>
-                  <p className="muted">{t('teacher.orBrowse')}</p>
+                  <SlideStack lifted={drag} />
+                  <div className="drop-text">
+                    <p className="drop-lead">{t('teacher.dropOr')}</p>
+                    <span className="btn drop-btn" aria-hidden="true">{t('teacher.chooseFile')}</span>
+                  </div>
                 </motion.div>
               )}
             </AnimatePresence>
             <input id="pdf-input" ref={inputRef} type="file" accept="application/pdf,.pdf" className="sr-only" disabled={busy}
               aria-describedby="pdf-hint" aria-label={t('teacher.pdfLabel')} onChange={(e) => upload(e.target.files[0])} />
           </motion.label>
-          <p className="field-hint" id="pdf-hint">{t('teacher.pdfHint')}</p>
+          <p className="sr-only" id="pdf-hint">{t('teacher.pdfHint')}</p>
+          <div className="next-steps">
+            <p className="next-h">{t('teacher.nextHeading')}</p>
+            <ol>
+              <li>{t('teacher.next1')}</li>
+              <li>{t('teacher.next2')}</li>
+              <li>{t('teacher.next3')}</li>
+            </ol>
+          </div>
           <p role="status" aria-live="polite" className="sr-only">{status}</p>
           {err && <p className="error-text" role="alert">{err}</p>}
         </section>
@@ -433,13 +444,21 @@ function Lobby({ sess, present, online, onSignOut, onUploaded }) {
   );
 }
 
-function Orbit() {
+/* A small stack of paper slides: reads as "your lecture", not as a generic upload icon. */
+function SlideStack({ lifted = false, reading = false }) {
   return (
-    <div className="orbit" aria-hidden="true">
-      <span className="orbit-core"><Icon name="spark" size={22} /></span>
-      <motion.span className="orbit-ring" animate={{ rotate: 360 }} transition={{ duration: 2.4, repeat: Infinity, ease: 'linear' }}><i /></motion.span>
-      <motion.span className="orbit-ring r2" animate={{ rotate: -360 }} transition={{ duration: 3.6, repeat: Infinity, ease: 'linear' }}><i /></motion.span>
-    </div>
+    <svg className="slide-stack" viewBox="0 0 120 92" width="120" height="92" aria-hidden="true">
+      <rect x="22" y="6" width="84" height="58" rx="6" className="sheet back" transform="rotate(6 64 35)" />
+      <rect x="16" y="12" width="84" height="58" rx="6" className="sheet mid" transform="rotate(-4 58 41)" />
+      <motion.g animate={reading ? { y: [0, -5, 0] } : { y: lifted ? -8 : 0 }}
+        transition={reading ? { duration: 1.6, repeat: Infinity, ease: 'easeInOut' } : spring}>
+        <rect x="10" y="22" width="88" height="60" rx="6" className="sheet front" />
+        <rect x="20" y="32" width="40" height="7" rx="3.5" className="ink-accent" />
+        <rect x="20" y="46" width="66" height="4" rx="2" className="ink" />
+        <rect x="20" y="55" width="58" height="4" rx="2" className="ink" />
+        <rect x="20" y="64" width="44" height="4" rx="2" className="ink" />
+      </motion.g>
+    </svg>
   );
 }
 

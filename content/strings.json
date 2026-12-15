@@ -89,7 +89,7 @@
     "teacher.joinAt": "Join at",
     "teacher.scan": "Scan to join",
     "teacher.qrAlt": "QR code to join the class at {url}",
-    "teacher.uploadHeading": "Add your slides",
+    "teacher.uploadHeading": "Now add your slides",
     "teacher.pdfLabel": "Slides as a PDF",
     "teacher.dropHere": "Drop your PDF here",
     "teacher.orBrowse": "or choose a file",
@@ -153,7 +153,13 @@
     "teacher.studentsWaitingOne": "1 student joined",
     "teacher.lobbyHint": "Students can join now. Add your slides to start.",
     "recap.listenHint": "Audio recap",
-    "recap.slidesFlagged": "Slides you marked as lost"
+    "recap.slidesFlagged": "Slides you marked as lost",
+    "teacher.chooseFile": "Choose PDF",
+    "teacher.dropOr": "Drag the PDF of your slides here, or",
+    "teacher.nextHeading": "What happens next",
+    "teacher.next1": "Gemini reads every slide once. It takes about 10 seconds.",
+    "teacher.next2": "Each student gets a plain description of the slide on their phone.",
+    "teacher.next3": "Present with the ← → keys. Every phone follows you."
   },
   "ta": {
     "app.name": "Raise",
@@ -245,7 +251,7 @@
     "teacher.joinAt": "இங்கே சேரலாம்",
     "teacher.scan": "சேர ஸ்கேன் செய்யுங்கள்",
     "teacher.qrAlt": "{url} இல் வகுப்பில் சேர QR குறியீடு",
-    "teacher.uploadHeading": "உங்கள் ஸ்லைடுகளைச் சேருங்கள்",
+    "teacher.uploadHeading": "இப்போது உங்கள் ஸ்லைடுகளைச் சேர்க்கவும்",
     "teacher.pdfLabel": "PDF ஆக ஸ்லைடுகள்",
     "teacher.dropHere": "உங்கள் PDF-ஐ இங்கே விடுங்கள்",
     "teacher.orBrowse": "அல்லது கோப்பைத் தேர்ந்தெடுங்கள்",
@@ -309,7 +315,13 @@
     "teacher.studentsWaitingOne": "1 மாணவர் சேர்ந்துள்ளார்",
     "teacher.lobbyHint": "மாணவர்கள் இப்போது சேரலாம். தொடங்க உங்கள் ஸ்லைடுகளைச் சேருங்கள்.",
     "recap.listenHint": "ஒலி சுருக்கம்",
-    "recap.slidesFlagged": "நீங்கள் குறித்த ஸ்லைடுகள்"
+    "recap.slidesFlagged": "நீங்கள் குறித்த ஸ்லைடுகள்",
+    "teacher.chooseFile": "PDF-ஐத் தேர்ந்தெடுங்கள்",
+    "teacher.dropOr": "உங்கள் ஸ்லைடுகளின் PDF-ஐ இங்கே இழுத்து விடுங்கள், அல்லது",
+    "teacher.nextHeading": "அடுத்து என்ன நடக்கும்",
+    "teacher.next1": "Gemini ஒவ்வொரு ஸ்லைடையும் ஒருமுறை படிக்கும். சுமார் 10 விநாடிகள் ஆகும்.",
+    "teacher.next2": "ஒவ்வொரு மாணவரின் போனிலும் ஸ்லைடின் எளிய விளக்கம் வரும்.",
+    "teacher.next3": "← → விசைகளால் ஸ்லைடுகளை மாற்றுங்கள். எல்லா போன்களும் உங்களைப் பின்தொடரும்."
   },
   "hi": {
     "app.name": "Raise",
@@ -401,7 +413,7 @@
     "teacher.joinAt": "यहाँ जुड़ें",
     "teacher.scan": "जुड़ने के लिए स्कैन करें",
     "teacher.qrAlt": "{url} पर क्लास से जुड़ने का QR कोड",
-    "teacher.uploadHeading": "अपनी स्लाइड जोड़ें",
+    "teacher.uploadHeading": "अब अपनी स्लाइड्स जोड़ें",
     "teacher.pdfLabel": "PDF के रूप में स्लाइड",
     "teacher.dropHere": "अपनी PDF यहाँ छोड़ें",
     "teacher.orBrowse": "या फ़ाइल चुनें",
@@ -465,6 +477,12 @@
     "teacher.studentsWaitingOne": "1 छात्र जुड़ चुका है",
     "teacher.lobbyHint": "छात्र अभी जुड़ सकते हैं। शुरू करने के लिए अपनी स्लाइड जोड़ें।",
     "recap.listenHint": "ऑडियो सारांश",
-    "recap.slidesFlagged": "जिन स्लाइड को आपने चुना"
+    "recap.slidesFlagged": "जिन स्लाइड को आपने चुना",
+    "teacher.chooseFile": "PDF चुनें",
+    "teacher.dropOr": "अपनी स्लाइड्स की PDF यहाँ खींचकर छोड़ें, या",
+    "teacher.nextHeading": "आगे क्या होगा",
+    "teacher.next1": "Gemini हर स्लाइड को एक बार पढ़ता है। इसमें लगभग 10 सेकंड लगते हैं।",
+    "teacher.next2": "हर छात्र के फ़ोन पर स्लाइड का आसान विवरण आएगा।",
+    "teacher.next3": "← → कुंजियों से स्लाइड बदलें। हर फ़ोन आपके साथ चलेगा।"
   }
 }
