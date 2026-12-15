@@ -82,6 +82,24 @@ export function validateRecap(obj) {
   return { title: str(obj.title, 200), text: str(obj.text, 6000), check };
 }
 
+/** Validates the lecture_notes.md output shape. */
+export function validateNotes(obj) {
+  if (!obj || typeof obj !== 'object' || !Array.isArray(obj.sections) || !obj.sections.length) {
+    throw new PromptError('bad_json', 'Notes JSON has no "sections".');
+  }
+  const sections = obj.sections
+    .filter((s) => s && str(s.heading))
+    .map((s) => ({
+      heading: str(s.heading, 200),
+      points: Array.isArray(s.points) ? s.points.map((x) => str(x, 600)).filter(Boolean).slice(0, 8) : []
+    }))
+    .slice(0, 12);
+  const keyTerms = Array.isArray(obj.keyTerms)
+    ? obj.keyTerms.filter((k) => k && str(k.term)).map((k) => ({ term: str(k.term, 80), meaning: str(k.meaning, 300) })).slice(0, 15)
+    : [];
+  return { title: str(obj.title, 200), overview: str(obj.overview, 1500), sections, keyTerms };
+}
+
 // Two ways to reach Gemini, tried in this order:
 //  1. Vertex AI with the VM's service account (no key; preferred).
 //  2. The Gemini API with a Google AI Studio key (GEMINI_API_KEY in server/.env on the VM only),
@@ -187,6 +205,24 @@ export async function makeRecap({ slideText, transcript, language, mode }) {
     slide_text: slideText, transcript: transcript || '(no transcript)', language, mode
   });
   return validateRecap(await generateJson([{ text: prompt }]));
+}
+
+/** Whole-lecture study notes from every slide plus all captions (after class, one per language+style). */
+export async function makeLectureNotes({ slidesText, transcript, language, mode }) {
+  if (config.ai === 'mock') {
+    return validateNotes({
+      title: `[mock] Lecture notes (${language}, ${mode})`,
+      overview: '[mock] Overview of the lecture.',
+      sections: [{ heading: '[mock] Main idea', points: ['[mock] Point one.', '[mock] Point two.'] }],
+      keyTerms: [{ term: 'mock', meaning: '[mock] meaning' }]
+    });
+  }
+  const prompt = await loadPrompt('lecture_notes', {
+    slides: slidesText || '(no slides)',
+    transcript: transcript ? transcript.slice(-40000) : '(no captions were recorded)',
+    language, mode
+  });
+  return validateNotes(await generateJson([{ text: prompt }]));
 }
 
 /**

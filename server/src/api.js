@@ -7,6 +7,7 @@ import { LiveSession, getLive, loadLiveById, registerLive } from './live.js';
 import { analyseSlides, PromptError } from './gemini.js';
 import { endSession } from './sockets.js';
 import { budgetReport, BudgetError } from './budget.js';
+import { ConvertError, detectSlidesType, officeToPdf } from './convert.js';
 
 const upload = multer({
   storage: multer.memoryStorage(),
@@ -64,14 +65,21 @@ export function createApi(io) {
   api.post('/sessions/:id/slides', requireTeacher, upload.single('pdf'), wrap(async (req, res) => {
     const live = await ownedLive(req, res);
     if (!live) return;
-    const buf = req.file?.buffer;
-    if (!buf || buf.subarray(0, 5).toString('latin1') !== '%PDF-') {
-      return res.status(400).json({ code: 'bad_pdf', message: 'Please upload a PDF file.' });
+    let buf = req.file?.buffer;
+    const kind = detectSlidesType(buf, req.file?.originalname);
+    if (!kind) return res.status(400).json({ code: 'bad_pdf', message: 'Please upload a PDF or PowerPoint file.' });
+    if (kind === 'office') {
+      try {
+        buf = await officeToPdf(buf, req.file.originalname);
+      } catch (e) {
+        console.error('[slides] convert', e.message);
+        return res.status(422).json({ code: e instanceof ConvertError ? e.code : 'convert_failed', message: 'Could not convert this PowerPoint file.' });
+      }
     }
     const store = await getStore();
     const pdfPath = await store.savePdf(live.id, buf);
     const hint = Number(req.body?.pages);
-    const pages = countPdfPages(buf) || (Number.isInteger(hint) && hint > 0 && hint <= 500 ? hint : 0);
+    const pages = countPdfPages(buf) || (kind === 'pdf' && Number.isInteger(hint) && hint > 0 && hint <= 500 ? hint : 0);
     let slides;
     try {
       const uri = store.pdfUri(live.id);
@@ -117,7 +125,7 @@ export function createApi(io) {
     if (session.recapStatus !== 'ready') return res.json({ status: 'pending', items: [] });
     const live = getLive(req.params.id);
     const st = live?.students.get(req.user.uid) || (await store.getStudents(req.params.id)).get(req.user.uid);
-    if (!st) return res.json({ status: 'ready', items: [] });
+    if (!st) return res.json({ status: 'ready', items: [], classTitle: session.title });
     const flagged = [...(st.flaggedSlides || [])].sort((a, b) => a - b);
     const items = [];
     for (const slide of flagged) {
@@ -127,7 +135,8 @@ export function createApi(io) {
       if (st.audio && r.audioPath) item.audioUrl = `/api/audio/${encodeURIComponent(recapKey(req.params.id, slide, st.lang, st.mode))}.mp3`;
       items.push(item);
     }
-    res.json({ status: 'ready', lang: st.lang, items });
+    const notesDoc = await store.getRecap(recapKey(req.params.id, 'notes', st.lang, st.mode));
+    res.json({ status: 'ready', lang: st.lang, items, notes: notesDoc?.notes || null, classTitle: session.title });
   }));
 
   // Audio files are named by an unguessable session id, so <audio src> works without headers.

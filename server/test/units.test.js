@@ -184,3 +184,26 @@ test('Gemini calls retry temporary errors across fallback models', async () => {
   await assert.rejects(withRetries(async () => { n++; throw err(503); }, { models: ['a'], tries: 3, baseMs: 1 }));
   assert.equal(n, 3);
 });
+
+test('detectSlidesType: PDF, PowerPoint, and anything else refused', async () => {
+  const { detectSlidesType } = await import('../src/convert.js');
+  assert.equal(detectSlidesType(Buffer.from('%PDF-1.7 rest'), 'a.pdf'), 'pdf');
+  assert.equal(detectSlidesType(Buffer.from('%PDF-1.7 rest'), 'renamed.pptx'), 'pdf');
+  const zip = Buffer.concat([Buffer.from([0x50, 0x4b, 3, 4]), Buffer.alloc(20)]);
+  assert.equal(detectSlidesType(zip, 'Lecture 7.PPTX'), 'office');
+  assert.equal(detectSlidesType(zip, 'archive.zip'), null, 'a zip that is not slides');
+  const ole = Buffer.concat([Buffer.from([0xd0, 0xcf, 0x11, 0xe0]), Buffer.alloc(20)]);
+  assert.equal(detectSlidesType(ole, 'old.ppt'), 'office');
+  assert.equal(detectSlidesType(Buffer.from('hello world'), 'x.pdf'), null);
+  assert.equal(detectSlidesType(undefined, 'x.pdf'), null);
+});
+
+test('planNotes: one set of lecture notes per language and style in use', async () => {
+  const { planNotes } = await import('../src/recapJob.js');
+  const students = new Map([
+    ['a', { lang: 'en', mode: 'normal' }], ['b', { lang: 'en', mode: 'normal' }],
+    ['c', { lang: 'ta', mode: 'simple' }], ['d', { lang: 'hi', mode: 'normal' }]
+  ]);
+  const plan = planNotes(students).map((p) => `${p.lang}-${p.mode}`).sort();
+  assert.deepEqual(plan, ['en-normal', 'hi-normal', 'ta-simple']);
+});

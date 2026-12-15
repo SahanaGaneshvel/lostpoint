@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import QRCode from 'qrcode';
+import { openProjector, projectorChannel } from './Projector.jsx';
 import { useStrings, usePageTitle } from '../lib/i18n.jsx';
 import { isTyping } from '../lib/a11y.js';
 import {
@@ -27,6 +28,7 @@ export default function TeacherApp() {
   const [online, setOnline] = useState(true);
   const [counts, setCounts] = useState({ lost: 0, gotIt: 0, present: 0 });
   const [history, setHistory] = useState({}); // slide -> {lost, gotIt}
+  const [titles, setTitles] = useState({}); // slide -> title, learned as the teacher moves through the deck
   const [alert, setAlert] = useState(null);
   const [questions, setQuestions] = useState([]);
   const [caption, setCaption] = useState('');
@@ -56,6 +58,7 @@ export default function TeacherApp() {
       setSess((p) => (p ? { ...p, title: st.title } : p));
       slideRef.current = st.slide;
       setState({ slide: st.slide, totalSlides: st.totalSlides, slideData: st.slideData });
+      if (st.slideTitles?.length) setTitles(Object.fromEntries(st.slideTitles.map((x) => [x.slide, x.title])));
       if (st.totalSlides && st.pdfUrl && st.pdfUrl !== pdfUrlRef.current) {
         pdfUrlRef.current = st.pdfUrl;
         loadPdf(st.pdfUrl, 'teacher').then(setPdf).catch(() => setError(t('teacher.errPdfLoad')));
@@ -160,6 +163,43 @@ export default function TeacherApp() {
     setCounts((prev) => ({ ...prev, lost: c.lost, gotIt: c.gotIt }));
   }, []);
 
+  /* ----------------------------------------------------- projector window */
+  // The projector window (Projector.jsx) shows only the slide; this window keeps the dashboard.
+  const chanRef = useRef(null);
+  const projRef = useRef({});
+  useEffect(() => { projRef.current = { sess, view, state, pdf, present: counts.present }; });
+  const sendProjectorState = useCallback(() => {
+    const { sess: s, view: v, state: st, present } = projRef.current;
+    if (!chanRef.current || !s) return;
+    chanRef.current.postMessage({
+      type: 'state',
+      state: {
+        slide: st.slide, totalSlides: st.totalSlides, started: v === 'present', ended: v === 'ended',
+        code: s.code, title: s.title, joinUrl: `${location.origin}/student/?code=${s.code}`, present
+      }
+    });
+  }, []);
+  const sendProjectorPdf = useCallback(async () => {
+    const { pdf: doc } = projRef.current;
+    if (!chanRef.current || !doc) return;
+    const bytes = await doc.getData();
+    chanRef.current?.postMessage({ type: 'pdf', key: `${doc.fingerprints?.[0] || ''}:${doc.numPages}`, bytes: bytes.buffer });
+  }, []);
+  useEffect(() => {
+    if (!sess?.sessionId) return undefined;
+    const ch = new BroadcastChannel(projectorChannel(sess.sessionId));
+    chanRef.current = ch;
+    ch.onmessage = (e) => {
+      const m = e.data || {};
+      if (m.type === 'hello') { sendProjectorState(); sendProjectorPdf(); }
+      if (m.type === 'nav' && projRef.current.view === 'present') goTo(stateRef.current.slide + (m.delta || 0));
+    };
+    return () => { ch.close(); chanRef.current = null; };
+  }, [sess?.sessionId, sendProjectorState, sendProjectorPdf, goTo]);
+  useEffect(() => { sendProjectorState(); }, [view, state.slide, state.totalSlides, counts.present, sess?.title, sendProjectorState]);
+  useEffect(() => { sendProjectorPdf(); }, [pdf, sendProjectorPdf]);
+  const onProjector = useCallback(() => { if (sess) openProjector(sess.sessionId); }, [sess]);
+
   /* -------------------------------------------------------------- render */
   return (
     <>
@@ -168,14 +208,14 @@ export default function TeacherApp() {
         {view === 'signin' && <SignIn key="signin" onSignIn={onSignIn} error={error} />}
         {view === 'create' && <Create key="create" user={user} onCreate={onCreate} onSignOut={onSignOut} error={error} setError={setError} />}
         {view === 'lobby' && sess && (
-          <Lobby key="lobby" sess={sess} present={counts.present} online={online} onSignOut={onSignOut}
+          <Lobby key="lobby" sess={sess} present={counts.present} online={online} onSignOut={onSignOut} onProjector={onProjector}
             totalSlides={state.totalSlides}
             onStart={() => { sessionStorage.setItem(startedKey(sess.sessionId), '1'); setView('present'); }}
             onUploaded={(localPdf) => { setPdf(localPdf); pdfUrlRef.current = `/api/sessions/${sess.sessionId}/pdf`; }} />
         )}
         {view === 'present' && sess && (
           <Present
-            key="present" sess={sess} state={state} pdf={pdf} online={online} counts={counts} history={history}
+            key="present" sess={sess} state={state} pdf={pdf} online={online} counts={counts} history={history} titles={titles} onProjector={onProjector}
             alert={alert} setAlert={setAlert} questions={questions} caption={caption} captionsError={captionsError}
             setCaptionsError={setCaptionsError} goTo={goTo} socket={socket} error={error}
           />
@@ -209,16 +249,6 @@ function TopBar({ children, onSignOut }) {
   );
 }
 
-function Mesh() {
-  return (
-    <div className="mesh" aria-hidden="true">
-      <motion.span className="blob b1" animate={{ x: [0, 60, 0], y: [0, 40, 0] }} transition={{ duration: 18, repeat: Infinity, ease: 'easeInOut' }} />
-      <motion.span className="blob b2" animate={{ x: [0, -50, 0], y: [0, 30, 0] }} transition={{ duration: 22, repeat: Infinity, ease: 'easeInOut' }} />
-      <motion.span className="blob b3" animate={{ x: [0, 30, 0], y: [0, -40, 0] }} transition={{ duration: 26, repeat: Infinity, ease: 'easeInOut' }} />
-    </div>
-  );
-}
-
 /* =============================================================== sign in */
 
 function SignIn({ onSignIn, error }) {
@@ -226,26 +256,146 @@ function SignIn({ onSignIn, error }) {
   const [busy, setBusy] = useState(false);
   return (
     <Screen className="t-screen signin">
-      <Mesh />
-      <TopBar />
       <main id="main" tabIndex={-1} className="signin-main">
-        <div className="signin-copy">
-          <motion.p className="eyebrow" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.1 }}>{t('teacher.role')}</motion.p>
-          <h1 className="display">{t('teacher.signInHeading')}</h1>
-          <p className="lead">{t('teacher.signInText')}</p>
-          <div className="signin-actions">
-            <motion.button type="button" className="btn" whileTap={{ scale: 0.97 }} disabled={busy}
+        <div className="signin-form">
+          <div className="signin-top"><Logo label={t('app.name')} /><DisplayMenu hint={t('teacher.shortcuts')} /></div>
+          <div className="signin-copy">
+            <h1 className="signin-h">{t('teacher.signInHeading')}</h1>
+            <p className="signin-lead">{t('teacher.signInText')}</p>
+          </div>
+          <div className="signin-box">
+            <motion.button type="button" className="btn block google-btn" whileTap={{ scale: 0.98 }} disabled={busy}
               onClick={async () => { setBusy(true); await onSignIn(); setBusy(false); }}>
               {busy ? <span className="spinner" aria-hidden="true" /> : <GoogleMark />}
               {t('teacher.signIn')}
             </motion.button>
+            <p className="signin-note">{t('teacher.signInNote')}</p>
+            {devMode && <p className="muted small-note">{t('teacher.devMode')}</p>}
+            {error && <p className="error-text" role="alert">{error}</p>}
           </div>
-          {devMode && <p className="muted small-note">{t('teacher.devMode')}</p>}
-          {error && <p className="error-text" role="alert">{error}</p>}
+          <ul className="signin-points">
+            <li><span className="pt-n" aria-hidden="true">1</span>{t('teacher.benefit1')}</li>
+            <li><span className="pt-n" aria-hidden="true">2</span>{t('teacher.benefit2')}</li>
+            <li><span className="pt-n" aria-hidden="true">3</span>{t('teacher.benefit3')}</li>
+          </ul>
+          <p className="signin-student">{t('teacher.studentLinkLead')} <a href="/student/">{t('teacher.studentLink')}</a></p>
         </div>
-        <DemoRadar />
+        <ProductFilm />
       </main>
     </Screen>
+  );
+}
+
+/*
+ * A short looping "film" of the real product, drawn with the app's own components' look:
+ * a student taps I'm lost → the teacher's dashboard reacts → the student gets a Tamil recap.
+ * Decorative only (aria-hidden); with reduced motion it holds on the dashboard frame.
+ */
+const FILM = [
+  { phone: 'live', lost: 1, tap: false, caption: 'To delete a node with two children, we first find…' },
+  { phone: 'live', lost: 1, tap: true, caption: '…its in-order successor, the smallest value on the right.' },
+  { phone: 'live', lost: 6, tap: false, caption: 'Then we copy that value up and delete the successor.' },
+  { phone: 'live', lost: 9, tap: false, caption: 'Then we copy that value up and delete the successor.' },
+  { phone: 'recap', lost: 9, tap: false, caption: '' },
+  { phone: 'recap', lost: 9, tap: false, caption: '' }
+];
+
+function ProductFilm() {
+  const reduce = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const [step, setStep] = useState(reduce ? 3 : 0);
+  useEffect(() => {
+    if (reduce) return undefined;
+    const id = setInterval(() => setStep((n) => (n + 1) % FILM.length), 2200);
+    return () => clearInterval(id);
+  }, [reduce]);
+  const f = FILM[step];
+  const present = 24;
+  const got = Math.min(present - f.lost, 5 + step);
+  const high = f.lost / present >= 0.3;
+  return (
+    <div className="film" aria-hidden="true">
+      <p className="film-title">A lecture with Raise</p>
+      <div className="film-stage">
+        <div className="film-laptop">
+          <div className="fl-bar"><span /><span /><span /><em>raiseclass.duckdns.org/teacher</em></div>
+          <div className="fl-body">
+            <div className="fl-slide">
+              <p className="fs-kicker">CS201 · Binary search trees</p>
+              <p className="fs-title">Deletion: three cases</p>
+              <ol className="fs-cases">
+                <li>Leaf node: just remove it</li>
+                <li>One child: link the child up</li>
+                <li>Two children: swap with in-order successor</li>
+              </ol>
+              <div className="fs-tree">
+                <i style={{ left: '46%', top: 0 }}>50</i>
+                <i style={{ left: '22%', top: '42%' }}>30</i>
+                <i style={{ left: '70%', top: '42%' }}>70</i>
+                <i style={{ left: '58%', top: '84%' }} className="hl">60</i>
+                <i style={{ left: '82%', top: '84%' }}>80</i>
+              </div>
+              <AnimatePresence mode="wait">
+                {f.caption && (
+                  <motion.p key={f.caption} className="fs-caption" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
+                    {f.caption}
+                  </motion.p>
+                )}
+              </AnimatePresence>
+            </div>
+            <div className={`fl-now ${high ? 'high' : ''}`}>
+              <p className="fn-h">Right now · Slide 6</p>
+              <p className="fn-s"><motion.strong key={f.lost} initial={{ opacity: 0.3 }} animate={{ opacity: 1 }}>{f.lost} of {present}</motion.strong> students are lost</p>
+              <div className="fn-bar">
+                <motion.span className="lost" animate={{ width: `${(f.lost / present) * 100}%` }} transition={softSpring} />
+                <motion.span className="ok" animate={{ width: `${(got / present) * 100}%` }} transition={softSpring} />
+              </div>
+              <AnimatePresence>
+                {high && (
+                  <motion.p className="fn-tip" initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }}>
+                    Try explaining it another way.
+                  </motion.p>
+                )}
+              </AnimatePresence>
+            </div>
+          </div>
+        </div>
+
+        <motion.div className="film-phone" animate={{ y: [0, -4, 0] }} transition={{ duration: 6, repeat: Infinity, ease: 'easeInOut' }}>
+          <div className="fp-notch" />
+          <AnimatePresence mode="wait">
+            {f.phone === 'live' ? (
+              <motion.div key="live" className="fp-screen" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+                <p className="fp-k">Slide 6 of 8</p>
+                <div className="fp-slide"><span /><span /><span /></div>
+                <p className="fp-about">About this slide</p>
+                <p className="fp-text">Three ways to delete a node, depending on how many children it has.</p>
+                <div className="fp-dock">
+                  <motion.span className="fp-lost" animate={f.tap ? { scale: [1, 0.92, 1] } : { scale: 1 }} transition={{ duration: 0.4 }}>
+                    I'm lost
+                    <AnimatePresence>{f.tap && <motion.i className="fp-ripple" initial={{ scale: 0, opacity: 0.6 }} animate={{ scale: 3, opacity: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.9 }} />}</AnimatePresence>
+                  </motion.span>
+                  <span className="fp-got">Got it</span>
+                </div>
+              </motion.div>
+            ) : (
+              <motion.div key="recap" className="fp-screen recap" lang="ta" initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0 }}>
+                <p className="fp-k">உங்கள் ரீகேப்</p>
+                <p className="fp-rt">ஸ்லைடு 6 · நீக்குதல் (deletion)</p>
+                <p className="fp-text">இரண்டு குழந்தைகள் உள்ள node-ஐ நீக்க, வலது பக்கத்தில் உள்ள சிறிய மதிப்பை (in-order successor) மேலே கொண்டு வாருங்கள்.</p>
+                <span className="fp-listen">▶ கேளுங்கள்</span>
+                <span className="fp-dl">Download notes</span>
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </motion.div>
+      </div>
+      <div className="film-steps">
+        {['Student taps', 'Teacher sees it', 'Recap in Tamil'].map((label, i) => {
+          const active = (i === 0 && step <= 1) || (i === 1 && (step === 2 || step === 3)) || (i === 2 && step >= 4);
+          return <span key={label} className={active ? 'on' : ''}>{label}</span>;
+        })}
+      </div>
+    </div>
   );
 }
 
@@ -257,24 +407,6 @@ function GoogleMark() {
       <path fill="#FBBC05" d="M5.4 14.4a7.2 7.2 0 0 1 0-4.7V6.6h-4a12 12 0 0 0 0 10.9l4-3.1z" />
       <path fill="#EA4335" d="M12 4.8c1.7 0 3.3.6 4.5 1.8l3.4-3.4A12 12 0 0 0 1.4 6.6l4 3.1C6.3 6.9 8.9 4.8 12 4.8z" />
     </svg>
-  );
-}
-
-/** Decorative product preview on the sign-in screen. */
-function DemoRadar() {
-  const bars = [0.1, 0.25, 0.15, 0.7, 0.35, 0.2, 0.1, 0.45];
-  return (
-    <motion.div className="demo card glass" aria-hidden="true" initial={{ opacity: 0, y: 30, rotate: -2 }} animate={{ opacity: 1, y: 0, rotate: 0 }} transition={{ ...softSpring, delay: 0.2 }}>
-      <div className="demo-ring">
-        <Ring lost={0.42} gotIt={0.38} size={150} />
-        <div className="demo-ring-label"><strong>42%</strong><span>lost</span></div>
-      </div>
-      <div className="demo-bars">
-        {bars.map((b, i) => (
-          <motion.span key={i} className={b > 0.4 ? 'hot' : ''} initial={{ height: 4 }} animate={{ height: `${Math.max(8, b * 100)}%` }} transition={{ ...spring, delay: 0.4 + i * 0.06 }} />
-        ))}
-      </div>
-    </motion.div>
   );
 }
 
@@ -302,7 +434,6 @@ function Create({ user, onCreate, onSignOut, error, setError }) {
   }
   return (
     <Screen className="t-screen create">
-      <Mesh />
       <TopBar onSignOut={onSignOut}>{user?.name && <span className="muted hide-sm">{user.name}</span>}</TopBar>
       <main id="main" tabIndex={-1} className="center-main">
         <motion.form className="create-card card glass" onSubmit={submit} initial={{ scale: 0.97 }} animate={{ scale: 1 }}>
@@ -326,7 +457,7 @@ function Create({ user, onCreate, onSignOut, error, setError }) {
 
 /* ================================================================= lobby */
 
-function Lobby({ sess, present, online, onSignOut, onUploaded, totalSlides, onStart }) {
+function Lobby({ sess, present, online, onSignOut, onUploaded, totalSlides, onStart, onProjector }) {
   const { t } = useStrings();
   const url = `${location.origin}/student/?code=${sess.code}`;
   const [qr, setQr] = useState('');
@@ -334,6 +465,7 @@ function Lobby({ sess, present, online, onSignOut, onUploaded, totalSlides, onSt
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const [status, setStatus] = useState('');
+  const [converting, setConverting] = useState(false);
   const inputRef = useRef(null);
 
   useEffect(() => {
@@ -345,30 +477,39 @@ function Lobby({ sess, present, online, onSignOut, onUploaded, totalSlides, onSt
     setErr('');
     if (!file) return;
     if (file.size > 20 * 1024 * 1024) return setErr(t('teacher.errTooLarge'));
+    const isPdf = /\.pdf$/i.test(file.name) || file.type === 'application/pdf';
+    const isOffice = /\.(pptx|ppt|odp|ppsx|pps)$/i.test(file.name);
+    if (!isPdf && !isOffice) return setErr(t('teacher.errBadPdf'));
     setBusy(true);
-    setStatus(t('teacher.analysing'));
+    setConverting(isOffice);
+    setStatus(t(isOffice ? 'teacher.converting' : 'teacher.analysing'));
     try {
-      const bytes = new Uint8Array(await file.arrayBuffer());
-      let local;
-      try {
-        local = await loadPdf(bytes.slice(), 'teacher');
-      } catch {
-        throw Object.assign(new Error('bad'), { code: 'bad_pdf' });
-      }
-      onUploaded(local);
       const form = new FormData();
-      form.append('pages', String(local.numPages));
+      if (isPdf) {
+        // PDFs show instantly from the local copy; PowerPoints come back from the server as a PDF.
+        const bytes = new Uint8Array(await file.arrayBuffer());
+        let local;
+        try {
+          local = await loadPdf(bytes.slice(), 'teacher');
+        } catch {
+          throw Object.assign(new Error('bad'), { code: 'bad_pdf' });
+        }
+        onUploaded(local);
+        form.append('pages', String(local.numPages));
+      }
       form.append('pdf', file, file.name);
       const { totalSlides } = await api('teacher', 'POST', `/api/sessions/${sess.sessionId}/slides`, form);
       setStatus(t('teacher.analysed', { n: totalSlides }));
     } catch (e) {
       const map = {
         prompt_missing: 'teacher.errPromptMissing', bad_json: 'teacher.errGemini', gemini_failed: 'teacher.errGemini',
-        too_large: 'teacher.errTooLarge', budget_exceeded: 'teacher.errBudget', bad_pdf: 'teacher.errBadPdf', offline: 'error.offline'
+        too_large: 'teacher.errTooLarge', budget_exceeded: 'teacher.errBudget', bad_pdf: 'teacher.errBadPdf',
+        convert_failed: 'teacher.errConvert', offline: 'error.offline'
       };
       setStatus('');
       setErr(t(map[e.code] || 'error.generic'));
       setBusy(false);
+      setConverting(false);
     }
   }
 
@@ -389,6 +530,9 @@ function Lobby({ sess, present, online, onSignOut, onUploaded, totalSlides, onSt
             <div className="join-meta">
               <p className="muted">{t('teacher.scan')}</p>
               <p className="join-url">{t('teacher.joinAt')} <a href={url} target="_blank" rel="noreferrer">{url.replace(/^https?:\/\//, '')}</a></p>
+              <button type="button" className="btn tinted small proj-btn" onClick={onProjector}>
+                <Icon name="cast" /> {t('teacher.projectorLobby')}
+              </button>
               <motion.p className="joined" key={present} initial={{ scale: 0.9, opacity: 0.4 }} animate={{ scale: 1, opacity: 1 }} role="status">
                 <span className="joined-dot" aria-hidden="true" />{present === 1 ? t('teacher.studentsWaitingOne') : t('teacher.studentsWaiting', { n: present })}
               </motion.p>
@@ -414,7 +558,7 @@ function Lobby({ sess, present, online, onSignOut, onUploaded, totalSlides, onSt
                 <motion.div key="busy" className="drop-inner" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
                   <SlideStack reading />
                   <div className="drop-text">
-                    <p className="drop-title">{t('teacher.analysing')}</p>
+                    <p className="drop-title">{t(converting ? 'teacher.converting' : 'teacher.analysing')}</p>
                     <p className="muted">{t('teacher.analysingHint')}</p>
                   </div>
                 </motion.div>
@@ -428,7 +572,7 @@ function Lobby({ sess, present, online, onSignOut, onUploaded, totalSlides, onSt
                 </motion.div>
               )}
             </AnimatePresence>
-            <input id="pdf-input" ref={inputRef} type="file" accept="application/pdf,.pdf" className="sr-only" disabled={busy}
+            <input id="pdf-input" ref={inputRef} type="file" accept=".pdf,.pptx,.ppt,.odp,application/pdf,application/vnd.openxmlformats-officedocument.presentationml.presentation,application/vnd.ms-powerpoint" className="sr-only" disabled={busy}
               aria-describedby="pdf-hint" aria-label={t('teacher.pdfLabel')} onChange={(e) => upload(e.target.files[0])} />
           </motion.label>
           <p className="sr-only" id="pdf-hint">{t('teacher.pdfHint')}</p>
@@ -498,29 +642,42 @@ function SlideStack({ lifted = false, reading = false }) {
 
 /* =============================================================== present */
 
-function Ring({ lost, gotIt, size = 200 }) {
-  const r1 = 44;
-  const r2 = 33;
-  const c1 = 2 * Math.PI * r1;
-  const c2 = 2 * Math.PI * r2;
+/** "Right now" card: one plain sentence and one bar, so the teacher reads it in a glance. */
+function NowCard({ slide, counts, title }) {
+  const { t } = useStrings();
+  const { present, lost, gotIt } = counts;
+  const noTap = Math.max(0, present - lost - gotIt);
+  const total = Math.max(present, lost + gotIt, 1);
+  const high = present > 0 && lost / present >= 0.3;
+  let sentence;
+  if (!present) sentence = t('teacher.nowEmpty');
+  else if (!lost) sentence = t('teacher.nowNobody');
+  else sentence = t('teacher.nowLost', { lost, present });
   return (
-    <svg viewBox="0 0 100 100" width={size} height={size} className="ring-svg" aria-hidden="true">
-      <circle cx="50" cy="50" r={r1} className="ring-track" />
-      <circle cx="50" cy="50" r={r2} className="ring-track" />
-      <motion.circle cx="50" cy="50" r={r1} className="ring-lost" strokeDasharray={c1}
-        initial={false} animate={{ strokeDashoffset: c1 * (1 - Math.min(1, lost)) }} transition={softSpring} />
-      <motion.circle cx="50" cy="50" r={r2} className="ring-ok" strokeDasharray={c2}
-        initial={false} animate={{ strokeDashoffset: c2 * (1 - Math.min(1, gotIt)) }} transition={softSpring} />
-    </svg>
+    <section className={`card side-card now ${high ? 'high' : ''}`} aria-labelledby="now-h">
+      <div className="side-head">
+        <h2 id="now-h" className="side-title">{t('teacher.nowHeading', { n: slide })}</h2>
+      </div>
+      {title && <p className="now-slide-title">{title}</p>}
+      <p className="now-sentence" role="status" aria-live="polite">{sentence}</p>
+      <div className="now-bar" aria-hidden="true">
+        <motion.span className="seg lost" initial={false} animate={{ width: `${(lost / total) * 100}%` }} transition={softSpring} />
+        <motion.span className="seg ok" initial={false} animate={{ width: `${(gotIt / total) * 100}%` }} transition={softSpring} />
+      </div>
+      <ul className="now-legend">
+        <li><i className="dot lost" aria-hidden="true" /><AnimatedNumber value={lost} /> {t('teacher.legendLost')}</li>
+        <li><i className="dot ok" aria-hidden="true" /><AnimatedNumber value={gotIt} /> {t('teacher.legendGot')}</li>
+        <li><i className="dot none" aria-hidden="true" /><AnimatedNumber value={noTap} /> {t('teacher.legendNoTap')}</li>
+      </ul>
+      {high && <p className="now-tip">{t('teacher.nowHigh')}</p>}
+    </section>
   );
 }
 
-function Present({ sess, state, pdf, online, counts, history, alert, setAlert, questions, caption, captionsError, setCaptionsError, goTo, socket, error }) {
+function Present({ sess, state, pdf, online, counts, history, titles, onProjector, alert, setAlert, questions, caption, captionsError, setCaptionsError, goTo, socket, error }) {
   const { t } = useStrings();
   const { slide, totalSlides } = state;
   const [confirming, setConfirming] = useState(false);
-  const lostPct = counts.present ? counts.lost / counts.present : 0;
-  const okPct = counts.present ? counts.gotIt / counts.present : 0;
 
   useEffect(() => {
     const onKey = (e) => {
@@ -545,6 +702,9 @@ function Present({ sess, state, pdf, online, counts, history, alert, setAlert, q
           <LivePill online={online} />
         </div>
         <div className="t-top-actions">
+          <button type="button" className="btn tinted small" onClick={onProjector} title={t('teacher.projectorHint')}>
+            <Icon name="cast" /> <span className="hide-sm">{t('teacher.projector')}</span>
+          </button>
           <DisplayMenu hint={t('teacher.shortcuts')} />
           <motion.button type="button" className="btn danger small" whileTap={{ scale: 0.96 }} onClick={() => setConfirming(true)}>{t('teacher.end')}</motion.button>
         </div>
@@ -566,36 +726,16 @@ function Present({ sess, state, pdf, online, counts, history, alert, setAlert, q
             <p className="stage-pos" aria-live="polite">{t('student.slidePos', { n: slide, total: totalSlides })}</p>
             <motion.button type="button" className="btn tinted icon" aria-label={t('teacher.next')} aria-keyshortcuts="ArrowRight" disabled={slide >= totalSlides} onClick={() => goTo(slide + 1)} whileTap={{ scale: 0.92 }}><Icon name="right" /></motion.button>
           </nav>
-          <Timeline total={totalSlides} current={slide} history={history} present={counts.present} goTo={goTo} />
+          <HardSlides total={totalSlides} current={slide} history={history} titles={titles} goTo={goTo} />
         </section>
 
         <aside className="side">
-          <section className="card side-card radar" aria-labelledby="radar-h">
-            <div className="side-head">
-              <h2 id="radar-h" className="eyebrow">{t('radar.heading')}</h2>
-              <span className="muted small">{t('radar.slide')} {slide}</span>
-            </div>
-            <div className="radar-body">
-              <div className="radar-ring">
-                <Ring lost={lostPct} gotIt={okPct} size={176} />
-                <div className="radar-center">
-                  <AnimatedNumber value={counts.present} className="radar-num" />
-                  <span className="muted small">{t('radar.present')}</span>
-                </div>
-              </div>
-              <dl className="radar-legend">
-                <div className="lg lost"><dt><i />{t('radar.lost')}</dt><dd><AnimatedNumber value={counts.lost} /></dd></div>
-                <div className="lg ok"><dt><i />{t('radar.gotIt')}</dt><dd><AnimatedNumber value={counts.gotIt} /></dd></div>
-              </dl>
-              <p className="sr-only" role="status">{`${t('radar.present')} ${counts.present}, ${t('radar.lost')} ${counts.lost}, ${t('radar.gotIt')} ${counts.gotIt}`}</p>
-            </div>
-          </section>
+          <NowCard slide={slide} counts={counts} title={titles[slide]} />
 
-          <MicCard socket={socket} caption={caption} captionsError={captionsError} setCaptionsError={setCaptionsError} />
-
+          
           <section className="card side-card questions" aria-labelledby="q-h">
             <div className="side-head">
-              <h2 id="q-h" className="eyebrow">{t('teacher.questionsHeading')}</h2>
+              <h2 id="q-h" className="side-title">{t('teacher.questionsHeading')}</h2>
               {questions.length > 0 && <span className="badge">{questions.length}</span>}
             </div>
             {questions.length === 0 ? (
@@ -613,6 +753,7 @@ function Present({ sess, state, pdf, online, counts, history, alert, setAlert, q
               </ol>
             )}
           </section>
+          <MicCard socket={socket} caption={caption} captionsError={captionsError} setCaptionsError={setCaptionsError} />
         </aside>
       </main>
 
@@ -623,35 +764,40 @@ function Present({ sess, state, pdf, online, counts, history, alert, setAlert, q
   );
 }
 
-function Timeline({ total, current, history, present, goTo }) {
+/** Slides students tapped "I'm lost" on, most first: a plain list instead of an abstract chart. */
+function HardSlides({ total, current, history, titles, goTo }) {
   const { t } = useStrings();
   if (!total) return null;
+  const rows = Object.entries(history)
+    .map(([n, h]) => ({ n: Number(n), lost: h.lost || 0 }))
+    .filter((r) => r.lost > 0 && r.n <= total)
+    .sort((a, b) => b.lost - a.lost || a.n - b.n);
+  const max = Math.max(1, ...rows.map((r) => r.lost));
   return (
-    <section className="timeline" aria-labelledby="tl-h">
-      <div className="tl-head">
-        <h2 id="tl-h" className="eyebrow">{t('teacher.timeline')}</h2>
-        <span className="muted small">{t('teacher.timelineHint')}</span>
+    <section className="hard" aria-labelledby="hard-h">
+      <div className="hard-head">
+        <h2 id="hard-h" className="side-title">{t('teacher.hardHeading')}</h2>
+        {rows.length > 0 && <p className="muted small">{t('teacher.hardHint')}</p>}
       </div>
-      <div className="tl-bars">
-        {Array.from({ length: total }, (_, i) => {
-          const n = i + 1;
-          const h = history[n] || { lost: 0, gotIt: 0 };
-          const denom = Math.max(present, h.lost + h.gotIt, 1);
-          const lost = h.lost / denom;
-          const ok = h.gotIt / denom;
-          return (
-            <button key={n} type="button" className={`tl-bar ${n === current ? 'current' : ''} ${lost >= 0.3 ? 'hot' : ''}`}
-              aria-label={`${t('radar.slide')} ${n}: ${t('radar.lost')} ${h.lost}, ${t('radar.gotIt')} ${h.gotIt}`}
-              aria-current={n === current ? 'true' : undefined} onClick={() => goTo(n)}>
-              <span className="tl-stack" aria-hidden="true">
-                <motion.span className="tl-ok" initial={false} animate={{ height: `${ok * 100}%` }} transition={softSpring} />
-                <motion.span className="tl-lost" initial={false} animate={{ height: `${lost * 100}%` }} transition={softSpring} />
-              </span>
-              <span className="tl-n" aria-hidden="true">{n}</span>
-            </button>
-          );
-        })}
-      </div>
+      {rows.length === 0 ? (
+        <p className="muted hard-empty">{t('teacher.hardEmpty')}</p>
+      ) : (
+        <ol className="hard-list">
+          <AnimatePresence initial={false}>
+            {rows.map((r) => (
+              <motion.li key={r.n} layout initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={spring}>
+                <button type="button" className={`hard-row ${r.n === current ? 'current' : ''}`} onClick={() => goTo(r.n)}
+                  aria-current={r.n === current ? 'true' : undefined}>
+                  <span className="hard-n">{t('radar.slide')} {r.n}</span>
+                  <span className="hard-title">{titles[r.n] || ''}</span>
+                  <span className="hard-meter" aria-hidden="true"><motion.i initial={false} animate={{ width: `${(r.lost / max) * 100}%` }} transition={softSpring} /></span>
+                  <span className="hard-count">{t('teacher.hardLost', { n: r.lost })}</span>
+                </button>
+              </motion.li>
+            ))}
+          </AnimatePresence>
+        </ol>
+      )}
     </section>
   );
 }
@@ -728,7 +874,7 @@ function MicCard({ socket, caption, captionsError, setCaptionsError }) {
   const bars = useMemo(() => [0.5, 0.8, 1, 0.7, 0.45], []);
   return (
     <section className="card side-card mic" aria-labelledby="mic-h">
-      <div className="side-head"><h2 id="mic-h" className="eyebrow">{t('teacher.captionsHeading')}</h2></div>
+      <div className="side-head"><h2 id="mic-h" className="side-title">{t('teacher.captionsHeading')}</h2></div>
       <div className="mic-row">
         <motion.button type="button" className={`mic-btn ${on ? 'on' : ''}`} aria-pressed={on} onClick={toggle} whileTap={{ scale: 0.92 }}>
           <Icon name="mic" size={22} />
@@ -802,7 +948,6 @@ function Ended({ history, total, onNew }) {
   const max = Math.max(1, ...top.map((h) => h.lost));
   return (
     <Screen className="t-screen ended-t">
-      <Mesh />
       <TopBar />
       <main id="main" className="center-main">
         <div className="create-card card glass">

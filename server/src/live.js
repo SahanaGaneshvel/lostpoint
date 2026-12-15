@@ -47,7 +47,8 @@ export class LiveSession {
       slide: this.slide,
       totalSlides: this.totalSlides,
       slideData: this.slideData(),
-      pdfUrl: this.pdfPath ? `/api/sessions/${this.id}/pdf` : null
+      pdfUrl: this.pdfPath ? `/api/sessions/${this.id}/pdf` : null,
+      slideTitles: (this.slides || []).map((s) => ({ slide: s.slide, title: s.title || '' }))
     };
   }
 

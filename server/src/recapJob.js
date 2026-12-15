@@ -1,7 +1,7 @@
 // After-class job: recaps for flagged slides, cached per (slide, language, mode), plus audio
 // and the BigQuery export. Runs once when the teacher ends the session.
 import { getStore, recapKey } from './store.js';
-import { makeRecap } from './gemini.js';
+import { makeLectureNotes, makeRecap } from './gemini.js';
 import { synthesize } from './tts.js';
 import { exportSlideStats } from './bigquery.js';
 
@@ -31,6 +31,13 @@ export function planRecaps(students) {
     }
   }
   return [...jobs.values()];
+}
+
+/** Unique (lang, mode) pairs among all students: one set of lecture notes per pair. */
+export function planNotes(students) {
+  const pairs = new Map();
+  for (const st of students.values()) pairs.set(`${st.lang}|${st.mode}`, { lang: st.lang, mode: st.mode });
+  return [...pairs.values()];
 }
 
 async function pool(items, limit, fn) {
@@ -85,7 +92,20 @@ export async function runRecapJob(live, log = console) {
     return key;
   });
 
-  const failed = results.filter((r) => !r.ok);
+  // Downloadable lecture notes from all slides + all captions, one per (language, style) in use.
+  const slidesText = (live.slides || []).map((x) => `Slide ${x.slide}\n${slideText(x)}`).join('\n\n');
+  const fullTranscript = live.captions.map((c) => c.text).join(' ');
+  const noteResults = (slidesText || fullTranscript)
+    ? await pool(planNotes(students), CONCURRENCY, async ({ lang, mode }) => {
+      const key = recapKey(live.id, 'notes', lang, mode);
+      if (await store.getRecap(key)) return key;
+      const notes = await makeLectureNotes({ slidesText, transcript: fullTranscript, language: LANGUAGE_NAMES[lang], mode });
+      await store.saveRecap(key, { notes });
+      return key;
+    })
+    : [];
+
+  const failed = [...results, ...noteResults].filter((r) => !r.ok);
   for (const f of failed) log.error('[recap] job failed:', f.e?.message || f.e);
 
   const date = new Date().toISOString().slice(0, 10);

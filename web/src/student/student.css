@@ -138,3 +138,4 @@ body.simple .chips { display: none; }
 .ended-art { position: relative; width: 168px; height: 168px; margin-bottom: 12px; color: #fff; }
 .ring { position: absolute; border-radius: 50%; background: linear-gradient(135deg, #ff8a3d, #f0441b); }
 .ended-check { position: absolute; inset: 58px; width: 52px; height: 52px; }
+.catchup-save { justify-self: start; margin-top: 4px; }

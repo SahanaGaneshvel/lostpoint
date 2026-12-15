@@ -172,7 +172,11 @@ test('full lecture flow', async () => {
   assert.equal(audio.status, 200);
 
   const other = (await api('GET', `/api/sessions/${sessionId}/recap`, 'anonS2')).body;
-  assert.deepEqual(other, { status: 'ready', lang: 'en', items: [] }, 'student who never tapped lost gets no recap items');
+  assert.equal(other.status, 'ready');
+  assert.deepEqual(other.items, [], 'student who never tapped lost gets no recap items');
+  assert.ok(other.notes?.sections?.length, 'every student gets downloadable lecture notes');
+  assert.match(other.notes.title, /English, normal/);
+  assert.match(recap.notes.title, /Tamil, simple/, 'notes follow the student\'s language and style');
 
   // The code no longer joins a live class.
   const late = client('anonLate');

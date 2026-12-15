@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { useStrings, usePageTitle } from '../lib/i18n.jsx';
 import { isTyping, useAnnouncer } from '../lib/a11y.js';
 import { connectSocket, loadPdf, signInStudent } from '../lib/client.js';
+import { downloadText } from '../lib/download.js';
 import {
   Announcer, DisplayMenu, Icon, LivePill, Logo, Screen, Segmented, SlideCanvas, SwitchRow, spring
 } from '../ui/components.jsx';
@@ -292,6 +293,11 @@ function LiveView({ session, pdf, prefs, online, captions, interim, taps, tapMsg
   const { slide, totalSlides, slideData = {}, title } = session;
   const [tab, setTab] = useState(prefs.captions ? 'captions' : 'catchup');
   const [catchUp, setCatchUp] = useState({ state: 'idle', text: '' });
+  const [saved, setSaved] = useState([]); // every catch-up summary this class, for "Save"
+  const saveCatchUps = () => {
+    const text = saved.map((x) => `${x.time} · ${t('student.slideLabel', { n: x.slide })}\n${x.text}\n`).join('\n');
+    downloadText(`raise-catch-up-${new Date().toISOString().slice(0, 10)}.txt`, text);
+  };
   const headingRef = useRef(null);
   const current = taps[slide];
 
@@ -304,10 +310,14 @@ function LiveView({ session, pdf, prefs, online, captions, interim, taps, tapMsg
     try {
       const { summary } = await socket.timeout(20000).emitWithAck('catch_me_up', {});
       setCatchUp({ state: 'done', text: summary || t('catchup.empty') });
+      if (summary) {
+        const time = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        setSaved((list) => [...list, { time, slide, text: summary }]);
+      }
     } catch {
       setCatchUp({ state: 'done', text: t('error.generic') });
     }
-  }, [socket, t]);
+  }, [socket, t, slide]);
 
   useEffect(() => {
     const onKey = (e) => {
@@ -423,6 +433,11 @@ function LiveView({ session, pdf, prefs, online, captions, interim, taps, tapMsg
                   )}
                 </AnimatePresence>
               </div>
+              {saved.length > 0 && (
+                <button type="button" className="btn ghost small catchup-save" onClick={saveCatchUps}>
+                  <Icon name="download" /> {t('catchup.save', { n: saved.length })}
+                </button>
+              )}
             </div>
             <div role="tabpanel" id="panel-ask" aria-labelledby="tab-ask" hidden={tab !== 'ask'} className="tab-panel">
               <AskForm socket={socket} slide={slide} status={askStatus} setStatus={setAskStatus} />

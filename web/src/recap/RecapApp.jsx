@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { useStrings, usePageTitle } from '../lib/i18n.jsx';
 import { api, signInStudent } from '../lib/client.js';
 import { DisplayMenu, Icon, Logo, Screen, spring, softSpring } from '../ui/components.jsx';
+import { downloadText, fileSlug, notesToText } from '../lib/download.js';
 
 const POLL_MS = 3000;
 const MAX_POLLS = 100;
@@ -25,7 +26,7 @@ export default function RecapApp() {
         const res = await api('student', 'GET', `/api/sessions/${encodeURIComponent(sessionId)}/recap`);
         if (!alive) return;
         if (res.status === 'ready') {
-          setState({ status: 'ready', items: res.items, lang: res.lang || 'en', error: '' });
+          setState({ status: 'ready', items: res.items, lang: res.lang || 'en', notes: res.notes || null, classTitle: res.classTitle || '', error: '' });
           return;
         }
         setState((s) => ({ ...s, status: 'pending' }));
@@ -52,7 +53,20 @@ export default function RecapApp() {
     if (state.status === 'ready') headingRef.current?.focus();
   }, [state.status]);
 
-  const { status, items, lang } = state;
+  const { status, items, lang, notes, classTitle } = state;
+  const date = new Date().toLocaleDateString(lang === 'en' ? 'en-IN' : `${lang}-IN`, { day: 'numeric', month: 'long', year: 'numeric' });
+  const hasContent = status === 'ready' && (notes || items.length > 0);
+
+  function saveText() {
+    const text = notesToText({
+      classTitle, date, notes, items,
+      labels: {
+        notes: t('recap.notesHeading'), keyTerms: t('recap.keyTerms'), yourSlides: t('recap.yourSlides'),
+        check: t('recap.checkHeading'), slide: (n) => t('student.slideLabel', { n })
+      }
+    });
+    downloadText(`${fileSlug(classTitle, 'raise')}-notes.txt`, text);
+  }
   return (
     <Screen className="recap">
       <a className="skip-link" href="#main">{t('a11y.skip')}</a>
@@ -78,6 +92,23 @@ export default function RecapApp() {
 
         {(status === 'pending' || status === 'loading') && <Skeleton />}
 
+        {hasContent && (
+          <section className="r-download card" aria-labelledby="dl-h">
+            <div>
+              <h2 id="dl-h" className="r-dl-h">{t('recap.downloadHeading')}</h2>
+              <p className="muted">{t('recap.downloadText')}</p>
+            </div>
+            <div className="r-dl-actions">
+              <button type="button" className="btn" onClick={() => window.print()}><Icon name="download" /> {t('recap.downloadPdf')}</button>
+              <button type="button" className="btn tinted" onClick={saveText}>{t('recap.downloadTxt')}</button>
+            </div>
+          </section>
+        )}
+
+        {status === 'ready' && notes && <NotesCard notes={notes} lang={lang} />}
+
+        {status === 'ready' && items.length > 0 && <h2 className="r-section-h">{t('recap.yourSlides')}</h2>}
+
         {status === 'ready' && items.length > 0 && (
           <ol className="r-list">
             {items.map((it, i) => (
@@ -90,7 +121,80 @@ export default function RecapApp() {
 
         <p className="r-back"><a className="btn tinted" href="/student/">{t('recap.back')}</a></p>
       </main>
+      {hasContent && <PrintDoc classTitle={classTitle} date={date} notes={notes} items={items} lang={lang} />}
     </Screen>
+  );
+}
+
+function NotesCard({ notes, lang }) {
+  const { t } = useStrings();
+  const [open, setOpen] = useState(false);
+  const sections = open ? notes.sections : notes.sections.slice(0, 2);
+  return (
+    <section className="card r-notes" lang={lang} aria-labelledby="notes-h">
+      <p className="eyebrow">{t('recap.notesHeading')}</p>
+      <h2 id="notes-h" className="r-notes-title">{notes.title || t('recap.notesHeading')}</h2>
+      {notes.overview && <p className="r-notes-overview">{notes.overview}</p>}
+      {sections.map((sec, i) => (
+        <div key={i} className="r-notes-sec">
+          <h3>{sec.heading}</h3>
+          <ul>{sec.points.map((p, j) => <li key={j}>{p}</li>)}</ul>
+        </div>
+      ))}
+      {open && notes.keyTerms?.length > 0 && (
+        <div className="r-notes-sec">
+          <h3>{t('recap.keyTerms')}</h3>
+          <dl className="r-terms">{notes.keyTerms.map((k, i) => <div key={i}><dt>{k.term}</dt><dd>{k.meaning}</dd></div>)}</dl>
+        </div>
+      )}
+      {(notes.sections.length > 2 || notes.keyTerms?.length > 0) && (
+        <button type="button" className="btn tinted small" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+          {open ? t('recap.showLess') : t('recap.showAll')}
+        </button>
+      )}
+    </section>
+  );
+}
+
+/** Print-only document: what "Download PDF" saves. Everything expanded, no buttons. */
+function PrintDoc({ classTitle, date, notes, items, lang }) {
+  const { t } = useStrings();
+  return (
+    <article className="print-doc" lang={lang} aria-hidden="true">
+      <header className="pd-head">
+        <p className="pd-brand">Raise · {t('recap.notesHeading')}</p>
+        <h1>{classTitle || notes?.title}</h1>
+        <p className="pd-date">{date}</p>
+      </header>
+      {notes && (
+        <section>
+          {notes.title && notes.title !== classTitle && <h2>{notes.title}</h2>}
+          {notes.overview && <p className="pd-overview">{notes.overview}</p>}
+          {notes.sections.map((sec, i) => (
+            <div key={i} className="pd-sec"><h3>{sec.heading}</h3><ul>{sec.points.map((p, j) => <li key={j}>{p}</li>)}</ul></div>
+          ))}
+          {notes.keyTerms?.length > 0 && (
+            <div className="pd-sec"><h3>{t('recap.keyTerms')}</h3>
+              <dl>{notes.keyTerms.map((k, i) => <div key={i}><dt>{k.term}</dt><dd>{k.meaning}</dd></div>)}</dl>
+            </div>
+          )}
+        </section>
+      )}
+      {items.length > 0 && (
+        <section className="pd-yours">
+          <h2>{t('recap.yourSlides')}</h2>
+          {items.map((it) => (
+            <div key={it.slide} className="pd-sec">
+              <h3>{t('student.slideLabel', { n: it.slide })}: {it.title}</h3>
+              {String(it.text || '').split(/\n+/).filter(Boolean).map((p, i) => <p key={i}>{p}</p>)}
+              {it.check?.length > 0 && (
+                <ol className="pd-check">{it.check.map((c, i) => <li key={i}><strong>{c.q}</strong><br />{c.a}</li>)}</ol>
+              )}
+            </div>
+          ))}
+        </section>
+      )}
+    </article>
   );
 }
 

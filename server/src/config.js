@@ -55,6 +55,7 @@ export const config = {
   ai: env.AI_MODE || (hasGcp ? 'real' : 'mock'),
   promptsDir: env.PROMPTS_DIR || path.join(REPO_DIR, 'prompts'),
   // Built React pages (cd web && npm run build). In dev, use Vite on :5173 instead.
+  sofficePath: env.SOFFICE_PATH || 'soffice',
   webDir: env.WEB_DIR || path.join(REPO_DIR, 'web', 'dist'),
   contentDir: path.join(REPO_DIR, 'content'),
   dataDir: env.DATA_DIR || path.join(SERVER_DIR, 'tmp'),
