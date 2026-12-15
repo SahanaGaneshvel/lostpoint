@@ -18,7 +18,11 @@
 .signin-main {
   flex: 1; display: grid; grid-template-columns: 1fr; min-height: 100dvh; outline: none;
 }
-@media (min-width: 1040px) { .signin-main { grid-template-columns: minmax(420px, 0.9fr) 1.1fr; } }
+@media (min-width: 1040px) {
+  /* Desktop: exactly one screen tall, never scrolls. */
+  .signin-main { grid-template-columns: minmax(420px, 0.9fr) 1.1fr; height: 100dvh; min-height: 0; overflow: hidden; }
+  .signin .film { height: calc(100dvh - 32px); margin: 16px 16px 16px 0; }
+}
 .signin-form {
   display: grid; align-content: center; gap: 28px; padding: 40px clamp(24px, 6vw, 88px);
   max-width: 600px; width: 100%; justify-self: center;
@@ -33,9 +37,13 @@
 .signin-student { font-size: 0.9375rem; color: var(--ink-3); }
 .signin-student a { color: var(--accent-ink); font-weight: 600; }
 
+/* Shorter laptop screens: shrink the film and the heading so everything still fits. */
+@media (min-width: 1040px) and (max-height: 820px) { .film-stage { zoom: 0.85; } .signin-h { font-size: clamp(1.75rem, 2.8vw, 2.25rem); } .signin-form { gap: 22px; } }
+@media (min-width: 1040px) and (max-height: 680px) { .film-stage { zoom: 0.72; } .film { gap: 18px; } .signin-form { gap: 16px; padding-block: 20px; } .signin-lead { font-size: 1rem; margin-top: 8px; } .signin-box { padding: 16px; } }
+
 /* The product film */
 .film {
-  display: none; position: relative; margin: 16px 16px 16px 0; border-radius: 28px; overflow: hidden;
+  display: none; position: relative; margin: 16px 16px 16px 0; border-radius: 28px; overflow: hidden; min-height: 0;
   background: #f3efe8; color: #1d1d1f; padding: clamp(28px, 4vw, 56px);
   align-content: center; gap: 28px;
 }
