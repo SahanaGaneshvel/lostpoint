@@ -273,11 +273,6 @@ function SignIn({ onSignIn, error }) {
             {devMode && <p className="muted small-note">{t('teacher.devMode')}</p>}
             {error && <p className="error-text" role="alert">{error}</p>}
           </div>
-          <ul className="signin-points">
-            <li><span className="pt-n" aria-hidden="true">1</span>{t('teacher.benefit1')}</li>
-            <li><span className="pt-n" aria-hidden="true">2</span>{t('teacher.benefit2')}</li>
-            <li><span className="pt-n" aria-hidden="true">3</span>{t('teacher.benefit3')}</li>
-          </ul>
           <p className="signin-student">{t('teacher.studentLinkLead')} <a href="/student/">{t('teacher.studentLink')}</a></p>
         </div>
         <ProductFilm />
