@@ -9,3 +9,6 @@ tmp/
 web/dist/
 
 .env.local
+
+# Office lock files while a deck is open
+~$*
