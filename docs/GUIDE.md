@@ -302,3 +302,21 @@ Authentication → Settings → Authorized domains. After the hackathon release 
   terms on purpose.
 - The VM is in the US (free tier); round trip from Chennai is roughly 250–300 ms, which is fine
   for taps and captions.
+
+---
+
+## 11. Added after the first classroom test (15 Dec 2026)
+
+| Feature | What it does | Code |
+|---|---|---|
+| Start class | After slides are read the lobby shows "N slides read" + student count; the teacher clicks **Start class**. Remembered per session (`sessionStorage`), so a refresh stays in the presenter. | `TeacherApp.jsx` (`ReadyPanel`, `isStarted`) |
+| Projector view | Second window with only the slide (before class: code + QR). Synced with the dashboard over `BroadcastChannel` in the same browser; the PDF bytes are sent across, so no second sign-in. Chrome can place it on the second screen (`getScreenDetails`). Keys/clicker work in either window. | `teacher/Projector.jsx` |
+| PowerPoint upload | `.pptx/.ppt/.odp` detected by file signature + extension, converted to PDF with headless LibreOffice on the VM (one at a time, ~9 s for a small deck), then the normal PDF pipeline. | `server/src/convert.js`, `api.js` |
+| Lecture notes | After class, one Gemini call per (language, style) in use writes notes from all slides + all captions. Stored as `recaps/{session}_notes_{lang}_{mode}`; returned as `notes` by `GET /api/sessions/:id/recap`. | `prompts/lecture_notes.md`, `recapJob.js` (`planNotes`), `gemini.js` (`makeLectureNotes`) |
+| Downloads | Recap page: **Download PDF** (print stylesheet renders a clean document) and **Text file**. Live: **Save summaries** downloads every catch-up. | `recap/RecapApp.jsx` (`PrintDoc`), `lib/download.js` |
+| Dashboard | "Right now · Slide n" sentence + one bar; "Slides that need another look" ranked list with slide titles (server now sends `slideTitles` in `session_state`). | `TeacherApp.jsx` (`NowCard`, `HardSlides`), `live.js` |
+| Design | Warm charcoal / warm paper, faint grid, orange "projector light", grain, card spotlight under the pointer, reveal headings with hand-drawn underline, waving hand, setup step tracker, sign-in product film. | `ui/ui.css` (atmosphere), `ui/components.jsx` (`RevealHeading`, `HandSignal`, `useSpotlight`) |
+| Themes | Display menu → Theme: Auto / Light / Dark. Auto = teacher dark, student light (`data-theme-default` in each `index.html`; an inline script applies it before React loads, so no flash). | `lib/a11y.js` (`applyTheme`) |
+
+VM change: LibreOffice Impress + Noto fonts installed (`apt-get install --no-install-recommends libreoffice-impress libreoffice-core fonts-noto-core`). `infra/setup-vm.sh` now installs it too.
+Tests: 25 (new: PowerPoint detection, notes planning, notes in the recap response).

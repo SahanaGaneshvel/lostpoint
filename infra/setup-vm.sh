@@ -41,6 +41,9 @@ if ! command -v caddy >/dev/null; then
   apt-get install -y caddy
 fi
 
+echo "==> LibreOffice (PowerPoint -> PDF) and fonts for Tamil/Hindi"
+command -v soffice >/dev/null || apt-get install -y --no-install-recommends libreoffice-impress libreoffice-core fonts-noto-core fonts-dejavu-core
+
 echo "==> App user and folder"
 id -u "$APP_USER" >/dev/null 2>&1 || useradd --system --create-home --shell /bin/bash "$APP_USER"
 mkdir -p "$APP_DIR"

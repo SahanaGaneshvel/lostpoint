@@ -53,22 +53,25 @@
 <p><b>No app to install.</b> It works in any phone browser: students scan a QR code and they're in. Students never give a name.</p>
 
 <h2>2. Every feature (nothing missed)</h2>
-<h3>Teacher (laptop, dark presenter theme)</h3>
+<h3>Teacher (laptop; dark theme by default, light available)</h3>
 <table>
 <tr><th style="width:28%">Feature</th><th>What it does</th></tr>
-<tr><td>Google sign-in</td><td>Teacher logs in with a Google account (Firebase Authentication).</td></tr>
+<tr><td>Google sign-in</td><td>Teacher logs in with a Google account (Firebase Authentication). The sign-in page plays a short looping film of the product: a student taps, the dashboard reacts, a Tamil recap appears.</td></tr>
 <tr><td>Create class</td><td>Type a title. You get a 6-letter class code plus a QR code. Confusing letters such as 0/O and 1/I/L are never used.</td></tr>
-<tr><td>Lobby</td><td>Shows the big code and QR, a live "N students joined" counter, and a box to drop the slides PDF.</td></tr>
+<tr><td>Setup steps</td><td>A small tracker on top: 1 Name the class → 2 Students join · add slides → 3 Teach.</td></tr>
+<tr><td>Lobby</td><td>Shows the big code and QR, a live "N students joined" counter, and a box to drop the slides as <b>PDF or PowerPoint (.pptx)</b>. PowerPoint files are converted to PDF on the server with LibreOffice (about 10 s).</td></tr>
+<tr><td>Start class</td><td>After the slides are read, the teacher sees "8 slides read" and the student count, and clicks <b>Start class</b> when enough students have joined.</td></tr>
+<tr><td>Projector view</td><td>Opens a second window with <b>only the slide</b> (before class: the big code and QR). The teacher moves it to the projector (Win + P → Extend), presses F for full screen, and keeps the dashboard private on the laptop. Both windows stay in sync instantly; a clicker works in either.</td></tr>
 <tr><td>AI slide reading</td><td>Gemini reads the whole PDF in one go (about 10 s for 8 slides). For each slide it writes a title, summary, key terms and a description of any diagram.</td></tr>
 <tr><td>Presenter view</td><td>Shows the slide (drawn in the browser). Move with the arrow or Page Up/Down keys, and the students' phones follow instantly.</td></tr>
-<tr><td>Live radar</td><td>For the current slide: how many students are present, lost, and got it.</td></tr>
-<tr><td>Confusion-by-slide chart</td><td>A bar per slide. Click a bar to jump to that slide.</td></tr>
+<tr><td>Right now card</td><td>One plain sentence for the current slide, e.g. "3 of 12 students are lost", one bar, and counts for lost / got it / haven't tapped. Above 30% lost it suggests explaining another way.</td></tr>
+<tr><td>Slides that need another look</td><td>A list of slides by name, most lost first (e.g. "Slide 6 · Deletion: three cases · 3 lost"). Click a row to jump back to it.</td></tr>
 <tr><td>Alert</td><td>A pop-up when 30% or more of present students are lost. It won't fire again until things improve.</td></tr>
 <tr><td>Live captions</td><td>"Start captions" uses the mic, and the speech appears as text on students' phones in about 1–2 s.</td></tr>
 <tr><td>Anonymous questions</td><td>Students' typed questions show up with no name.</td></tr>
-<tr><td>End class</td><td>Sends every student a recap link. The recaps are made in the background.</td></tr>
+<tr><td>End class</td><td>Sends every student a recap link. Recaps and lecture notes are made in the background.</td></tr>
 </table>
-<h3>Student (phone, light theme)</h3>
+<h3>Student (phone; light theme by default, dark available)</h3>
 <table>
 <tr><th style="width:28%">Feature</th><th>What it does</th></tr>
 <tr><td>Join</td><td>Scan the QR or type the code. Pick a language (English / தமிழ் / हिन्दी), a recap style (normal / simple), captions on or off, and audio recap on or off. Sign-in is anonymous.</td></tr>
@@ -76,13 +79,16 @@
 <tr><td>About this slide</td><td>The AI summary, key terms and diagram description, written so screen readers can read them aloud.</td></tr>
 <tr><td>I'm lost / Got it</td><td>Two big buttons at the bottom of the screen, easy to reach with a thumb. Keyboard: L, G.</td></tr>
 <tr><td>Captions tab</td><td>The live captions.</td></tr>
-<tr><td>Catch up tab</td><td>"Catch me up" gives an AI summary of the last 5 minutes, for when you drifted off. Keyboard: C.</td></tr>
+<tr><td>Catch up tab</td><td>"Catch me up" gives an AI summary of the last 5 minutes, for when you drifted off. Keyboard: C. <b>Save summaries</b> downloads every catch-up of the class as a text file.</td></tr>
 <tr><td>Ask tab</td><td>Send an anonymous typed question, up to 200 characters.</td></tr>
+<tr><td>Lecture notes</td><td>After class, Gemini writes study notes from <b>all slides plus everything the teacher said</b> (captions), in the student's language and style: overview, sections, key terms. Every student gets them.</td></tr>
 <tr><td>Recap page</td><td>One card per flagged slide, in the student's language and style, with a Listen button (AI voice) and a 3-question "Check yourself" quiz.</td></tr>
+<tr><td>Download</td><td><b>Download PDF</b> saves a clean document: lecture notes, key terms, the student's slide recaps and quiz answers. <b>Text file</b> works on any phone.</td></tr>
 </table>
 <h3>Everyone</h3>
 <ul>
-<li><b>Display menu:</b> high contrast, a dyslexia-friendly font and spacing, and larger text. The choices are remembered on the device.</li>
+<li><b>Display menu:</b> theme (Auto / Light / Dark), high contrast, a dyslexia-friendly font and spacing, and larger text. The choices are remembered on the device.</li>
+<li><b>Design:</b> warm charcoal (dark) or warm paper (light) with a faint graph-paper grid, one orange "projector light" glow, cards that light up under the mouse, headings that reveal word by word with a hand-drawn underline, and a waving raised-hand animation. Inspired by Linear, Vercel, Stripe and Apple.</li>
 <li><b>Language:</b> the whole interface is in English, Tamil and Hindi.</li>
 <li><b>Reduce motion:</b> animations switch off if the phone's setting asks for it.</li>
 <li><b>Works on phones:</b> every screen fits on phones and laptops.</li>
@@ -137,7 +143,7 @@
 <h3>What happens in one lecture</h3>
 <ol>
 <li><b>Create:</b> the teacher logs in. The server checks the login token, saves the class in Firestore and makes the code.</li>
-<li><b>Slides:</b> the PDF goes to Cloud Storage. A single Gemini call reads all the slides and returns JSON, which the server checks and saves.</li>
+<li><b>Slides:</b> a PowerPoint is first converted to PDF (LibreOffice on the VM). The PDF goes to Cloud Storage. A single Gemini call reads all the slides and returns JSON, which the server checks and saves.</li>
 <li><b>Join:</b> a student signs in anonymously, connects live and sends the code. The server sends back the current slide and the slide info.</li>
 <li><b>Teach:</b>
   <ul>
@@ -146,7 +152,7 @@
   <li>Every 5 s the teacher gets the counts. The alert fires at 30%.</li>
   <li>For captions, the teacher's mic audio is shrunk to 16 kHz and streamed to Speech-to-Text, with the slides' key terms sent as hints.</li>
   </ul></li>
-<li><b>End:</b> the server makes recaps for the flagged slides and caches them, so 60 students who flagged the same slide in the same language cost one AI call. Text-to-Speech makes the MP3s, and one row of statistics per slide goes to BigQuery.</li>
+<li><b>End:</b> the server writes lecture notes from all slides + all captions (one per language and style in use), makes recaps for the flagged slides and caches them, so 60 students who flagged the same slide in the same language cost one AI call. Text-to-Speech makes the MP3s, and one row of statistics per slide goes to BigQuery.</li>
 </ol>
 
 <h2>4. Tech stack: what and why</h2>
@@ -162,6 +168,8 @@
 <tr><td>Database</td><td>Firestore</td><td>Serverless, no setup, and the free tier covers us.</td></tr>
 <tr><td>Files</td><td>Cloud Storage</td><td>Holds the PDFs and MP3s. Gemini can read a PDF straight from storage.</td></tr>
 <tr><td>Analytics</td><td>BigQuery</td><td>Semester-level insight such as "which slide confuses every batch". SQL-ready and cheap.</td></tr>
+<tr><td>PowerPoint</td><td>LibreOffice (headless) on the VM</td><td>Free and reliable .pptx → PDF conversion, so the rest of the app only ever handles PDFs.</td></tr>
+<tr><td>Projector sync</td><td>BroadcastChannel (browser)</td><td>The dashboard and projector windows talk inside the same browser: instant, no extra server traffic, no second sign-in.</td></tr>
 <tr><td>Hosting</td><td>Compute Engine e2-micro + Caddy + PM2</td><td>Free-tier VM. WebSockets and long audio streams work well on a VM. Caddy gives automatic HTTPS.</td></tr>
 </table>
 
@@ -188,7 +196,7 @@
 <tr><th style="width:24%">GCP service</th><th style="width:38%">Used for</th><th>Where in the app</th></tr>
 <tr><td>Compute Engine (e2-micro VM)</td><td>Runs our server and serves the website</td><td>Every page and every live message</td></tr>
 <tr><td>Static external IP</td><td>A fixed address (34.172.74.113) that never changes</td><td>The domain points here</td></tr>
-<tr><td>Vertex AI: Gemini 3.8 Flash</td><td>Reads the slides PDF; writes recaps, quizzes and "Catch me up"</td><td>Teacher upload, recap page, Catch up tab</td></tr>
+<tr><td>Vertex AI: Gemini 3.8 Flash</td><td>Reads the slides; writes recaps, quizzes, lecture notes and "Catch me up"</td><td>Teacher upload, recap page, Catch up tab</td></tr>
 <tr><td>Speech-to-Text</td><td>Turns the teacher's voice into live captions</td><td>"Start captions" → Captions tab</td></tr>
 <tr><td>Text-to-Speech</td><td>Reads recaps aloud in English, Tamil and Hindi</td><td>"Listen" button on the recap page</td></tr>
 <tr><td>Firestore</td><td>Saves classes, slide info, tap totals, captions, recaps</td><td>Behind every class (backup every 30 s)</td></tr>
@@ -266,8 +274,8 @@
 <ul>
 <li>Translated all 154 interface strings into Tamil and Hindi (<code>content/strings.json</code>). The page's language tag changes too, so screen readers use the right voice.</li>
 <li>Screen-reader support: labels on every control, announcements for taps and slide changes, a skip link and visible focus.</li>
-<li>Display menu: high contrast, a dyslexia font and larger text. Reduced motion is respected.</li>
-<li>Design: calm neutral screens, one orange accent and big thumb-zone buttons. Every screen was tested on phone sizes.</li>
+<li>Display menu: light/dark theme, high contrast, a dyslexia font and larger text. Reduced motion is respected (all animations switch off).</li>
+<li>Design: warm backgrounds with a faint grid, one orange accent, big thumb-zone buttons, a step tracker, reveal headings and a product film on the sign-in page. Every screen was tested on phone and laptop sizes, in both themes.</li>
 <li>Renamed the product to <b>Raise</b> and drew the raised-hand logo.</li>
 </ul></div>
 <div class="phase"><b class="n">Phase 6. Safety, reliability and deploy.</b>
@@ -275,13 +283,21 @@
 <li><b>Spending caps</b> (<code>budget.js</code>): daily and total limits on Gemini, speech and voice.</li>
 <li><b>Reliability:</b> Gemini calls retry on errors, then try backup models, then a backup AI Studio key. Phones reconnect automatically. Data is saved to Firestore every 30 s.</li>
 <li><b>Security:</b> the server checks every login token, teacher routes refuse anonymous users, and requests are size- and rate-limited. Secrets live only in <code>.env</code> files that are never committed.</li>
-<li><b>Automated tests:</b> 23 tests covering taps, alerts, caps and retries, plus lint checks. Deployed to the VM and checked through <code>/api/health</code>.</li>
+<li><b>Automated tests:</b> 25 tests covering taps, alerts, caps, retries, PowerPoint detection and lecture notes, plus lint checks. Deployed to the VM and checked through <code>/api/health</code>.</li>
 </ul></div>
 <div class="phase"><b class="n">Phase 7. Testing and pitch.</b>
 <ul>
 <li>Made a sample 8-slide lecture (<code>test/sample-lecture.pdf</code>). Slide 6, "Deletion: three cases", is the confusing one for the demo.</li>
 <li>Ran full end-to-end tests on desktop and phone: sign-in, join, taps, captions, recaps in 3 languages and audio.</li>
 <li>Wrote the accessibility and demo-day checklists, the demo script, the jury Q&amp;A and this guide.</li>
+</ul></div>
+<div class="phase"><b class="n">Phase 8. Classroom polish (after first real test).</b>
+<ul>
+<li><b>Start class</b> button: the teacher decides when to begin, after students join.</li>
+<li><b>Projector view</b>: only slides on the projector, dashboard stays private on the laptop (synced with BroadcastChannel inside the browser).</li>
+<li><b>PowerPoint upload</b>: <code>server/src/convert.js</code> converts .pptx to PDF with LibreOffice on the VM.</li>
+<li><b>Lecture notes + downloads</b>: <code>prompts/lecture_notes.md</code>, made once per language and style after class; Download PDF / text on the recap page.</li>
+<li><b>Clearer dashboard</b>, new sign-in page, light and dark themes, and subtle animations.</li>
 </ul></div>
 
 <h2>7. Work split for 5 members</h2>
@@ -291,7 +307,7 @@
 <tr><td><b>1. Backend lead</b></td><td>Node server, Socket.IO, live session logic, spending caps</td><td>How taps and slide sync work in real time, the 30% alert rule, tap limits and cost caps. Files: <code>server/src/sockets.js, live.js, api.js, budget.js</code></td></tr>
 <tr><td><b>2. AI lead</b></td><td>Gemini prompts, slide analysis, recaps, catch-up</td><td>Why one call per PDF, how recaps are cached, how Tamil and Hindi are handled, retries and fallbacks. Files: <code>server/src/gemini.js, recapJob.js, prompts/</code></td></tr>
 <tr><td><b>3. Cloud / DevOps lead</b></td><td>GCP setup, VM, Caddy, deploy, IAM, billing</td><td>The architecture diagram, why a VM, the service account with no key files, HTTPS, the list of GCP services and cost. Files: <code>infra/</code></td></tr>
-<tr><td><b>4. Frontend / UX lead</b></td><td>React screens, design, mobile, Display menu</td><td>The teacher and student flows, design choices (one orange accent, big thumb buttons), PDF.js. Files: <code>web/src/</code></td></tr>
+<tr><td><b>4. Frontend / UX lead</b></td><td>React screens, design, themes, projector view, mobile</td><td>The teacher and student flows, design choices (warm grid, one orange accent, big thumb buttons, light/dark), the projector window, PDF.js. Files: <code>web/src/</code>, <code>teacher/Projector.jsx</code></td></tr>
 <tr><td><b>5. Accessibility, languages and pitch lead</b></td><td>Captions and speech, translations, screen reader, demo and pitch</td><td>Who it helps (the table in section 2), Speech-to-Text and Text-to-Speech, the 3 languages, the business model. Runs the live demo. Files: <code>stt.js, tts.js, content/strings.json, pitch/</code></td></tr>
 </table>
 
@@ -327,6 +343,11 @@
 
 <div class="qa"><div class="q">Q16. Why didn't you deploy on Vercel?</div><div class="a">Vercel's serverless functions can't keep live WebSocket and audio connections open for a whole lecture. A GCP VM can, it calls Google's AI with its own identity (no keys to leak), and it's free-tier.</div></div>
 <div class="qa"><div class="q">Q17. Where is it running?</div><div class="a">On a Google Compute Engine VM in us-central1, with a static IP and the free DuckDNS name raiseclass.duckdns.org. Caddy handles HTTPS and PM2 keeps Node.js alive. AI, speech and data run in Google's managed services in the same project.</div></div>
+
+<div class="qa"><div class="q">Q18. The slides are projected from the laptop. Won't students see the dashboard?</div><div class="a">No. The teacher opens Projector view: a second window with only the slide, moved to the projector screen (Windows: Win + P → Extend). The dashboard stays on the laptop. Before class the projector shows the join code and QR.</div></div>
+<div class="qa"><div class="q">Q19. Can teachers use PowerPoint, not just PDF?</div><div class="a">Yes. A .pptx is converted to PDF on our server with LibreOffice in about 10 seconds, then Gemini reads it like any PDF.</div></div>
+<div class="qa"><div class="q">Q20. What do students keep after class?</div><div class="a">Lecture notes written from the slides and everything the teacher said, recaps of the slides they were lost on, quiz answers and audio. They can download it all as a PDF or text file.</div></div>
+<div class="qa"><div class="q">Q21. How many students can join?</div><div class="a">There is no limit in the code. We designed for 60–120 per class; the small VM handles a few hundred phones because each tap is a tiny message. AI cost does not grow with class size, because recaps and notes are made once per language and style.</div></div>
 
 <h2>10. What we can improve next</h2>
 <ul>
