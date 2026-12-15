@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Raise: the project explained</title>
+<style>
+  @page { size: A4; margin: 16mm 15mm 16mm 15mm; }
+  * { box-sizing: border-box; }
+  body { font-family: "Segoe UI", system-ui, sans-serif; font-size: 10.5pt; line-height: 1.5; color: #1d1d1f; margin: 0; }
+  h1 { font-size: 26pt; margin: 0 0 4px; letter-spacing: -0.5px; }
+  h2 { font-size: 15pt; margin: 22px 0 8px; padding-bottom: 4px; border-bottom: 2px solid #F0561D; break-after: avoid; }
+  h3 { font-size: 11.5pt; margin: 14px 0 4px; break-after: avoid; }
+  p { margin: 4px 0 8px; }
+  ul, ol { margin: 4px 0 8px; padding-left: 20px; }
+  li { margin: 2px 0; }
+  table { width: 100%; border-collapse: collapse; margin: 6px 0 10px; font-size: 9.6pt; break-inside: auto; }
+  tr { break-inside: avoid; }
+  th { background: #1d1d1f; color: #fff; text-align: left; padding: 5px 7px; font-weight: 600; }
+  td { border-bottom: 1px solid #e3e3e6; padding: 5px 7px; vertical-align: top; }
+  tr:nth-child(even) td { background: #fafafa; }
+  .accent { color: #F0561D; }
+  .cover { display: flex; gap: 16px; align-items: center; margin-bottom: 8px; }
+  .tag { display: inline-block; background: #fff1eb; color: #b63c0f; border-radius: 99px; padding: 2px 10px; font-size: 9pt; font-weight: 600; margin-right: 6px; }
+  .box { background: #f5f5f7; border-left: 4px solid #F0561D; padding: 8px 12px; margin: 8px 0 10px; border-radius: 4px; break-inside: avoid; }
+  .say { background: #fff8f4; border: 1px solid #f6c9b4; padding: 7px 11px; border-radius: 6px; margin: 6px 0 10px; break-inside: avoid; }
+  .say b:first-child { color: #b63c0f; }
+  pre { font-family: Consolas, monospace; font-size: 8.4pt; line-height: 1.35; background: #f5f5f7; padding: 10px; border-radius: 6px; white-space: pre; break-inside: avoid; margin: 6px 0 10px; }
+  .qa { break-inside: avoid; margin: 0 0 9px; }
+  .qa .q { font-weight: 700; }
+  .qa .a { margin-left: 14px; }
+  .phase { break-inside: avoid; border: 1px solid #e3e3e6; border-radius: 8px; padding: 6px 12px; margin: 6px 0; }
+  .phase b.n { color: #F0561D; }
+  .small { font-size: 9pt; color: #555; }
+  .pb { break-before: page; }
+  code { font-family: Consolas, monospace; font-size: 9pt; background: #f1f1f3; padding: 0 3px; border-radius: 3px; }
+</style>
+</head>
+<body>
+
+<div class="cover">
+  <svg width="64" height="64" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="15" fill="#F0561D"/><path d="M24 50c-4-3-7-8-8-12l-2-7c-.5-2 2-3 3-1l3 6V17c0-2 3-2 3 0v13h1V12c0-2 3-2 3 0v18h1V14c0-2 3-2 3 0v16h1V18c0-2 3-2 3 0v19c0 6-2 10-5 13z" fill="#fff"/></svg>
+  <div>
+    <h1>Raise <span class="small" style="font-size:12pt;font-weight:400">(codename LostPoint)</span></h1>
+    <div><span class="tag">Smart Education</span><span class="tag">Google Cloud</span><span class="tag">Accessibility</span></div>
+  </div>
+</div>
+<p class="small">Digital Campus on Google Cloud Hack Sprint · Team study guide · Live: <b>https://raiseclass.duckdns.org</b> (teacher <code>/teacher/</code>, student <code>/student/</code>)</p>
+
+<h2>1. The project in simple words</h2>
+<div class="box"><b>Problem.</b> In a class of 60–120 students, almost nobody raises their hand when they are lost. They may be shy, the teacher may be strict, or they may have studied in Tamil or Hindi and now sit in English lectures. Students with disabilities have it hardest: a deaf student can't follow speech, a blind student can't see the slide, and a student with dyslexia falls behind on dense slides.</div>
+<div class="box"><b>Solution.</b> Raise gives every student a <b>silent, anonymous "I'm lost" button</b> on their phone. Each tap is pinned to the slide on screen at that moment. The teacher sees a <b>live confusion radar</b> and can explain that slide again right away. During class, students also get <b>live captions</b> and <b>screen-reader slide descriptions</b>. After class, each student gets a <b>personal recap of only the slides they flagged</b>, in <b>English, Tamil or Hindi</b>, as text or audio, with 3 quiz questions.</div>
+<p><b>The name:</b> a raised hand is how every student has always said "I didn't get that". Raise lets them say it without a word. The logo is a raised hand that waves once when a page opens.</p>
+<p><b>No app to install.</b> It works in any phone browser: students scan a QR code and they're in. Students never give a name.</p>
+
+<h2>2. Every feature (nothing missed)</h2>
+<h3>Teacher (laptop, dark presenter theme)</h3>
+<table>
+<tr><th style="width:28%">Feature</th><th>What it does</th></tr>
+<tr><td>Google sign-in</td><td>Teacher logs in with a Google account (Firebase Authentication).</td></tr>
+<tr><td>Create class</td><td>Type a title. You get a 6-letter class code plus a QR code. Confusing letters such as 0/O and 1/I/L are never used.</td></tr>
+<tr><td>Lobby</td><td>Shows the big code and QR, a live "N students joined" counter, and a box to drop the slides PDF.</td></tr>
+<tr><td>AI slide reading</td><td>Gemini reads the whole PDF in one go (about 10 s for 8 slides). For each slide it writes a title, summary, key terms and a description of any diagram.</td></tr>
+<tr><td>Presenter view</td><td>Shows the slide (drawn in the browser). Move with the arrow or Page Up/Down keys, and the students' phones follow instantly.</td></tr>
+<tr><td>Live radar</td><td>For the current slide: how many students are present, lost, and got it.</td></tr>
+<tr><td>Confusion-by-slide chart</td><td>A bar per slide. Click a bar to jump to that slide.</td></tr>
+<tr><td>Alert</td><td>A pop-up when 30% or more of present students are lost. It won't fire again until things improve.</td></tr>
+<tr><td>Live captions</td><td>"Start captions" uses the mic, and the speech appears as text on students' phones in about 1–2 s.</td></tr>
+<tr><td>Anonymous questions</td><td>Students' typed questions show up with no name.</td></tr>
+<tr><td>End class</td><td>Sends every student a recap link. The recaps are made in the background.</td></tr>
+</table>
+<h3>Student (phone, light theme)</h3>
+<table>
+<tr><th style="width:28%">Feature</th><th>What it does</th></tr>
+<tr><td>Join</td><td>Scan the QR or type the code. Pick a language (English / தமிழ் / हिन्दी), a recap style (normal / simple), captions on or off, and audio recap on or off. Sign-in is anonymous.</td></tr>
+<tr><td>Live slide</td><td>Always shows the teacher's current slide.</td></tr>
+<tr><td>About this slide</td><td>The AI summary, key terms and diagram description, written so screen readers can read them aloud.</td></tr>
+<tr><td>I'm lost / Got it</td><td>Two big buttons at the bottom of the screen, easy to reach with a thumb. Keyboard: L, G.</td></tr>
+<tr><td>Captions tab</td><td>The live captions.</td></tr>
+<tr><td>Catch up tab</td><td>"Catch me up" gives an AI summary of the last 5 minutes, for when you drifted off. Keyboard: C.</td></tr>
+<tr><td>Ask tab</td><td>Send an anonymous typed question, up to 200 characters.</td></tr>
+<tr><td>Recap page</td><td>One card per flagged slide, in the student's language and style, with a Listen button (AI voice) and a 3-question "Check yourself" quiz.</td></tr>
+</table>
+<h3>Everyone</h3>
+<ul>
+<li><b>Display menu:</b> high contrast, a dyslexia-friendly font and spacing, and larger text. The choices are remembered on the device.</li>
+<li><b>Language:</b> the whole interface is in English, Tamil and Hindi.</li>
+<li><b>Reduce motion:</b> animations switch off if the phone's setting asks for it.</li>
+<li><b>Works on phones:</b> every screen fits on phones and laptops.</li>
+</ul>
+
+<h3>Who it helps (accessibility is the core, not an extra)</h3>
+<table>
+<tr><th style="width:28%">Student</th><th>How Raise helps</th></tr>
+<tr><td>Deaf / hard of hearing</td><td>Live captions, which are also saved into the recaps.</td></tr>
+<tr><td>Blind / low vision</td><td>AI descriptions of slides and diagrams, read aloud by the screen reader. Slide changes are announced. Audio recaps, high contrast and larger text.</td></tr>
+<tr><td>Dyslexia</td><td>A dyslexia-friendly text mode and "simple" recaps with short sentences.</td></tr>
+<tr><td>Motor difficulty</td><td>Two huge buttons and full keyboard control.</td></tr>
+<tr><td>Shy / speech difficulty</td><td>A silent tap and anonymous questions.</td></tr>
+<tr><td>Tamil / Hindi medium</td><td>The interface and recaps in their language. Technical terms stay in English on purpose.</td></tr>
+<tr><td>Lost focus</td><td>"Catch me up".</td></tr>
+</table>
+
+<h3>Where it is used</h3>
+<table>
+<tr><th style="width:22%">Setting</th><th>How it works</th></tr>
+<tr><td><b>Regular classroom</b> (main use)</td><td>A lecture hall of 60–120 students. The teacher runs the slides through Raise on a laptop and projects that screen. Students use their own phones on college Wi-Fi or mobile data. Captions come from the laptop mic or a clip-on mic. This is where the problem is worst: shy students, a deaf student in row 15, a blind student who can't see the projector.</td></tr>
+<tr><td><b>Online class</b> (Google Meet / Zoom)</td><td>The teacher shares the Raise presenter screen in the meeting, and students open the Raise link in another tab or on their phone. Cameras are usually off online, so the radar replaces the faces the teacher can't see.</td></tr>
+<tr><td><b>Hybrid</b></td><td>Students in the room and online join with the same code, and the teacher sees one combined radar.</td></tr>
+<tr><td><b>Needs</b></td><td>Each student needs a phone or laptop with a browser and internet; there's no app to install. The teacher needs a laptop, plus a mic for captions.</td></tr>
+</table>
+<div class="say"><b>If asked:</b> "It's designed for the regular classroom, where big halls, shy students and disabled students in the back rows lose out most. It runs in a browser, so the same app works for online and hybrid classes. Online it matters even more, because cameras are off and the teacher can't see anyone's face."</div>
+
+<h2 class="pb">3. Architecture (how the pieces connect)</h2>
+<pre>
+  Teacher laptop (React)        Student phones (React)        Firebase Authentication
+        │  HTTPS + live connection (WebSocket)  │              (Google sign-in / anonymous)
+        ▼                                       ▼                         ▲ login tokens
+ ┌──────────────── ONE small Google Cloud VM (e2-micro, us-central1) ─────┼────┐
+ │  Caddy  = the front door: gives free HTTPS automatically               │    │
+ │    ├─ /        → the website files (React build)                       │    │
+ │    ├─ /api/*   → Node.js server (Express)  ───────────────────────────┘    │
+ │    └─ /ws      → Node.js live channel (Socket.IO)                           │
+ │  PM2 keeps Node.js running and restarts it if it crashes                    │
+ └────────────────────────────┬────────────────────────────────────────────────┘
+                              │ the VM's own Google identity (no password/key files)
+                              ▼
+   Gemini (Vertex AI) · Speech-to-Text · Text-to-Speech · Firestore · Cloud Storage · BigQuery
+</pre>
+<p><b>In one line:</b> the phones and the laptop talk to one small server. The server only passes messages around and calls Google's services, and Google does all the heavy work: AI, speech, storage and analytics.</p>
+<ul>
+<li><b>Live connection (WebSocket):</b> slide changes and taps reach everyone in under a second, even with 60+ phones.</li>
+<li><b>Memory first, database after:</b> live class data stays in the server's memory, which is fast, and is saved to Firestore every 30 s, so it's safe.</li>
+<li><b>HTTPS is required:</b> browsers only allow the microphone on secure sites. Caddy plus a free <b>DuckDNS</b> name (<code>raiseclass.duckdns.org</code>) gets a real certificate automatically, with no domain to buy.</li>
+<li><b>No secret keys in the code:</b> the VM has its own Google service account with only the permissions it needs.</li>
+</ul>
+
+<h3>What happens in one lecture</h3>
+<ol>
+<li><b>Create:</b> the teacher logs in. The server checks the login token, saves the class in Firestore and makes the code.</li>
+<li><b>Slides:</b> the PDF goes to Cloud Storage. A single Gemini call reads all the slides and returns JSON, which the server checks and saves.</li>
+<li><b>Join:</b> a student signs in anonymously, connects live and sends the code. The server sends back the current slide and the slide info.</li>
+<li><b>Teach:</b>
+  <ul>
+  <li>Slide changes are broadcast to everyone.</li>
+  <li>Taps are counted: one of each kind per student per slide per minute, and the latest one counts.</li>
+  <li>Every 5 s the teacher gets the counts. The alert fires at 30%.</li>
+  <li>For captions, the teacher's mic audio is shrunk to 16 kHz and streamed to Speech-to-Text, with the slides' key terms sent as hints.</li>
+  </ul></li>
+<li><b>End:</b> the server makes recaps for the flagged slides and caches them, so 60 students who flagged the same slide in the same language cost one AI call. Text-to-Speech makes the MP3s, and one row of statistics per slide goes to BigQuery.</li>
+</ol>
+
+<h2>4. Tech stack: what and why</h2>
+<table>
+<tr><th style="width:22%">Part</th><th style="width:28%">We used</th><th>Why we chose it</th></tr>
+<tr><td>Frontend</td><td>React 19 + Vite, the motion library, PDF.js</td><td>Fast to build and loads fast. PDF.js draws slides in the browser, so no images need converting. Motion gives smooth animations.</td></tr>
+<tr><td>Backend</td><td>Node.js + Express 5</td><td>One language (JavaScript) everywhere, and Google has official Node libraries for every service we use.</td></tr>
+<tr><td>Real time</td><td>Socket.IO (WebSocket)</td><td>Under 1 s delivery, auto-reconnect when phone Wi-Fi drops, and "rooms" per class.</td></tr>
+<tr><td>Login</td><td>Firebase Authentication</td><td>Google sign-in for teachers and anonymous sign-in for students (privacy). Free.</td></tr>
+<tr><td>AI</td><td>Gemini 3.8 Flash on Vertex AI</td><td>Reads a whole PDF, images included, in one call. Writes well in Tamil and Hindi. Fast and cheap.</td></tr>
+<tr><td>Captions</td><td>Cloud Speech-to-Text (streaming)</td><td>Real-time text, and slide key terms can be passed as hints so technical words come out right.</td></tr>
+<tr><td>Audio recap</td><td>Cloud Text-to-Speech</td><td>Natural Indian voices for English, Tamil and Hindi.</td></tr>
+<tr><td>Database</td><td>Firestore</td><td>Serverless, no setup, and the free tier covers us.</td></tr>
+<tr><td>Files</td><td>Cloud Storage</td><td>Holds the PDFs and MP3s. Gemini can read a PDF straight from storage.</td></tr>
+<tr><td>Analytics</td><td>BigQuery</td><td>Semester-level insight such as "which slide confuses every batch". SQL-ready and cheap.</td></tr>
+<tr><td>Hosting</td><td>Compute Engine e2-micro + Caddy + PM2</td><td>Free-tier VM. WebSockets and long audio streams work well on a VM. Caddy gives automatic HTTPS.</td></tr>
+</table>
+
+<h3>Efficient and feasible: the numbers</h3>
+<ul>
+<li><b>Speed:</b> an 8-slide PDF is analysed in about 11 s, one recap takes 4–6 s, and taps reach the teacher in under 1 s.</li>
+<li><b>One AI call per PDF</b>, not one per slide.</li>
+<li><b>Recaps are cached</b> per slide, language and style: 60 students on the same slide cost 1 call, not 60.</li>
+<li><b>"Catch me up" is shared for 30 s:</b> 50 presses cost 1 call.</li>
+<li><b>Captions pause after 15 s of silence</b>, so we don't pay for silence.</li>
+<li><b>Hard spending caps in the code</b> (<code>budget.js</code>):
+  <ul>
+  <li>Gemini: 300 calls a day, 2,000 in total.</li>
+  <li>Speech: 4 hours a day, 25 hours in total.</li>
+  <li>Voice: 200k characters a day, 1M in total.</li>
+  </ul>
+  When a cap is reached, the feature stops politely instead of spending more.</li>
+<li><b>Rough cost:</b> about ₹100 for an hour of lecture with 60 students, mostly captions. That is <b>under ₹2 per student per lecture</b>. The server itself is free-tier.</li>
+<li><b>Feasible today:</b> no app install, no new hardware, works on any phone and on college Wi-Fi.</li>
+</ul>
+
+<h3>Google Cloud: where we used it and for what</h3>
+<table>
+<tr><th style="width:24%">GCP service</th><th style="width:38%">Used for</th><th>Where in the app</th></tr>
+<tr><td>Compute Engine (e2-micro VM)</td><td>Runs our server and serves the website</td><td>Every page and every live message</td></tr>
+<tr><td>Static external IP</td><td>A fixed address (34.172.74.113) that never changes</td><td>The domain points here</td></tr>
+<tr><td>Vertex AI: Gemini 3.8 Flash</td><td>Reads the slides PDF; writes recaps, quizzes and "Catch me up"</td><td>Teacher upload, recap page, Catch up tab</td></tr>
+<tr><td>Speech-to-Text</td><td>Turns the teacher's voice into live captions</td><td>"Start captions" → Captions tab</td></tr>
+<tr><td>Text-to-Speech</td><td>Reads recaps aloud in English, Tamil and Hindi</td><td>"Listen" button on the recap page</td></tr>
+<tr><td>Firestore</td><td>Saves classes, slide info, tap totals, captions, recaps</td><td>Behind every class (backup every 30 s)</td></tr>
+<tr><td>Cloud Storage</td><td>Stores the slide PDFs and recap MP3 files</td><td>Slide upload and audio recaps</td></tr>
+<tr><td>BigQuery</td><td>One row per slide per class for long-term analytics</td><td>Written when a class ends</td></tr>
+<tr><td>Firebase Authentication</td><td>Google sign-in (teacher), anonymous sign-in (student)</td><td>Teacher login, student join</td></tr>
+<tr><td>IAM service account</td><td>The VM's own identity, with minimum permissions and no key files</td><td>Every Google call from the server</td></tr>
+<tr><td>Cloud Billing budgets</td><td>Email alerts if spending rises</td><td>Google Cloud console</td></tr>
+</table>
+
+<h3>Where everything is deployed</h3>
+<table>
+<tr><th style="width:24%">What</th><th style="width:36%">Where</th><th>Notes</th></tr>
+<tr><td><b>Public link</b></td><td><code>https://raiseclass.duckdns.org</code></td><td>Free DuckDNS name → static IP 34.172.74.113</td></tr>
+<tr><td>Website (React build)</td><td>VM <code>lostpoint-vm</code>, us-central1-a, served by Caddy</td><td>Caddy also handles HTTPS (Let's Encrypt certificate, auto-renewed)</td></tr>
+<tr><td>Backend (Node.js)</td><td>Same VM, run by PM2 at <code>/opt/lostpoint</code></td><td>PM2 restarts it if it crashes or the VM reboots</td></tr>
+<tr><td>Secrets / settings</td><td><code>server/.env</code> on the VM only</td><td>Never in GitHub</td></tr>
+<tr><td>AI, speech, voice</td><td>Google's managed services (Gemini on the <code>global</code> endpoint)</td><td>Called from the VM with its service account</td></tr>
+<tr><td>Data</td><td>Firestore, bucket <code>lostpoint-6f828-lostpoint</code>, BigQuery <code>lostpoint.slide_stats</code></td><td>All in GCP project <code>lostpoint-6f828</code></td></tr>
+<tr><td>Login</td><td>Firebase project <code>lostpoint-6f828</code></td><td>Allowed domain: raiseclass.duckdns.org</td></tr>
+<tr><td>Source code</td><td>GitHub: <code>SahanaGaneshvel/lostpoint</code></td><td>Deployed with <code>infra/deploy.sh</code> (one command)</td></tr>
+</table>
+
+<h3>Why not Vercel (or Netlify)?</h3>
+<ul>
+<li><b>Live connections:</b> Vercel runs short "serverless" functions that stop after seconds. Raise needs connections that stay open the whole lecture, for taps, slide sync and 5-minute audio streams. A VM keeps them open.</li>
+<li><b>Security:</b> on Vercel we would have to paste a Google service-account key into its settings. On a GCP VM, Google gives the server its identity automatically, so there are no keys to leak.</li>
+<li><b>One platform:</b> it's a Google Cloud hackathon. Everything (hosting, AI, data, login) sits in one project, with one bill and one set of permissions.</li>
+<li><b>Cost:</b> the e2-micro VM is free-tier, and the AI calls go Google-to-Google from the same cloud.</li>
+<li>We could put just the website on Vercel, but then we'd need the VM anyway for the backend, so it adds a second platform for no gain.</li>
+</ul>
+
+<h2>5. Business category</h2>
+<div class="box"><b>B2B2C EdTech (SaaS).</b> We sell to <b>institutions</b> (colleges, universities and coaching centres): that's the B2B part. The value reaches <b>students and teachers</b>, who use it for free: the "2C" part.</div>
+<ul>
+<li><b>Who pays:</b> the college, per semester, priced per classroom or per student.</li>
+<li><b>Also B2G:</b> government colleges and state higher-education departments, since it supports accessibility and inclusion goals.</li>
+<li><b>Why colleges care:</b> better results, inclusion and accessibility compliance, and data on which topics need better teaching (from BigQuery).</li>
+</ul>
+
+<h2 class="pb">6. How we built it: phases</h2>
+<div class="phase"><b class="n">Phase 1. Idea and planning.</b>
+<ul>
+<li>Picked the problem: students who are lost but stay silent, and disabled and Tamil/Hindi-medium students who fall behind.</li>
+<li>Wrote down the users (teacher, student) and their journeys: create, join, teach, tap, recap.</li>
+<li>Agreed the <b>contracts</b> (<code>docs/CONTRACTS.md</code>): every message between phone and server (e.g. <code>tap_lost</code>, <code>slide_changed</code>) and every API route. Then frontend and backend could be built in parallel without breaking each other.</li>
+<li>Recorded each decision and its reason in <code>docs/DECISIONS.md</code> (why a VM, why Socket.IO, why one Gemini call per PDF).</li>
+</ul></div>
+<div class="phase"><b class="n">Phase 2. Core app working on a laptop (no cloud).</b>
+<ul>
+<li>Built the Node.js server: Express for normal requests and Socket.IO for live messages.</li>
+<li>Built <b>live sessions in memory</b> (<code>live.js</code>): who is present, the taps per slide, the 1-tap-per-minute rule, counts every 5 s, and the 30% alert.</li>
+<li>Built three React pages: the teacher app, the student app and the recap page.</li>
+<li>Added <b>"mock" modes</b>: fake AI answers, an in-memory database and dev login. The whole app runs on a laptop with no Google account and no cost. Useful for fast testing.</li>
+<li>Showed slides with PDF.js directly in the browser.</li>
+</ul></div>
+<div class="phase"><b class="n">Phase 3. Google Cloud setup.</b>
+<ul>
+<li>Created the project and a free-tier <b>e2-micro VM</b> in us-central1, with firewall rules for web traffic only.</li>
+<li>Created a <b>service account</b> for the VM with only the roles it needs. No key files exist.</li>
+<li>Turned on the APIs and created a Firestore database, a Cloud Storage bucket and a BigQuery dataset/table (<code>slide_stats</code>).</li>
+<li>Set up <b>Firebase Authentication</b> (Google sign-in plus anonymous sign-in).</li>
+<li>Installed <b>Caddy</b> (automatic HTTPS) and <b>PM2</b> (keeps Node running) with <code>infra/setup-vm.sh</code>, and wrote the one-command deploy script <code>infra/deploy.sh</code>.</li>
+<li>Added budget email alerts.</li>
+</ul></div>
+<div class="phase"><b class="n">Phase 4. Real AI and speech.</b>
+<ul>
+<li>Wrote the <b>Gemini prompts</b> in <code>prompts/</code>: slide analysis, recap and catch-up. We tested them on real lectures until the English, Tamil and Hindi output was clear.</li>
+<li><b>Slide analysis:</b> the PDF goes to Cloud Storage, Gemini reads it in one call and returns JSON, and the server checks and fixes the JSON before saving it.</li>
+<li><b>Captions:</b> the browser records the mic and converts it to 16 kHz audio in 100 ms chunks, then streams it to Speech-to-Text with slide key terms as hints. A new stream starts every 4.5 min, and the stream pauses in silence.</li>
+<li><b>Recaps</b> (<code>recapJob.js</code>): after class, the server works out which slide, language and style combinations are needed. It makes each one once (cached), up to 6 at a time, adds Text-to-Speech audio, and writes statistics to BigQuery.</li>
+<li><b>Catch me up:</b> one shared summary of the last 5 minutes of captions, reused for 30 s.</li>
+</ul></div>
+<div class="phase"><b class="n">Phase 5. Accessibility, languages and design.</b>
+<ul>
+<li>Translated all 154 interface strings into Tamil and Hindi (<code>content/strings.json</code>). The page's language tag changes too, so screen readers use the right voice.</li>
+<li>Screen-reader support: labels on every control, announcements for taps and slide changes, a skip link and visible focus.</li>
+<li>Display menu: high contrast, a dyslexia font and larger text. Reduced motion is respected.</li>
+<li>Design: calm neutral screens, one orange accent and big thumb-zone buttons. Every screen was tested on phone sizes.</li>
+<li>Renamed the product to <b>Raise</b> and drew the raised-hand logo.</li>
+</ul></div>
+<div class="phase"><b class="n">Phase 6. Safety, reliability and deploy.</b>
+<ul>
+<li><b>Spending caps</b> (<code>budget.js</code>): daily and total limits on Gemini, speech and voice.</li>
+<li><b>Reliability:</b> Gemini calls retry on errors, then try backup models, then a backup AI Studio key. Phones reconnect automatically. Data is saved to Firestore every 30 s.</li>
+<li><b>Security:</b> the server checks every login token, teacher routes refuse anonymous users, and requests are size- and rate-limited. Secrets live only in <code>.env</code> files that are never committed.</li>
+<li><b>Automated tests:</b> 23 tests covering taps, alerts, caps and retries, plus lint checks. Deployed to the VM and checked through <code>/api/health</code>.</li>
+</ul></div>
+<div class="phase"><b class="n">Phase 7. Testing and pitch.</b>
+<ul>
+<li>Made a sample 8-slide lecture (<code>test/sample-lecture.pdf</code>). Slide 6, "Deletion: three cases", is the confusing one for the demo.</li>
+<li>Ran full end-to-end tests on desktop and phone: sign-in, join, taps, captions, recaps in 3 languages and audio.</li>
+<li>Wrote the accessibility and demo-day checklists, the demo script, the jury Q&amp;A and this guide.</li>
+</ul></div>
+
+<h2>7. Work split for 5 members</h2>
+<p class="small">Each person owns one area and must be able to explain it to the jury. Everyone should read sections 1–3.</p>
+<table>
+<tr><th style="width:17%">Member</th><th style="width:25%">Owns</th><th>Explains to the jury</th></tr>
+<tr><td><b>1. Backend lead</b></td><td>Node server, Socket.IO, live session logic, spending caps</td><td>How taps and slide sync work in real time, the 30% alert rule, tap limits and cost caps. Files: <code>server/src/sockets.js, live.js, api.js, budget.js</code></td></tr>
+<tr><td><b>2. AI lead</b></td><td>Gemini prompts, slide analysis, recaps, catch-up</td><td>Why one call per PDF, how recaps are cached, how Tamil and Hindi are handled, retries and fallbacks. Files: <code>server/src/gemini.js, recapJob.js, prompts/</code></td></tr>
+<tr><td><b>3. Cloud / DevOps lead</b></td><td>GCP setup, VM, Caddy, deploy, IAM, billing</td><td>The architecture diagram, why a VM, the service account with no key files, HTTPS, the list of GCP services and cost. Files: <code>infra/</code></td></tr>
+<tr><td><b>4. Frontend / UX lead</b></td><td>React screens, design, mobile, Display menu</td><td>The teacher and student flows, design choices (one orange accent, big thumb buttons), PDF.js. Files: <code>web/src/</code></td></tr>
+<tr><td><b>5. Accessibility, languages and pitch lead</b></td><td>Captions and speech, translations, screen reader, demo and pitch</td><td>Who it helps (the table in section 2), Speech-to-Text and Text-to-Speech, the 3 languages, the business model. Runs the live demo. Files: <code>stt.js, tts.js, content/strings.json, pitch/</code></td></tr>
+</table>
+
+<h2>8. Difficulties we faced and how we fixed them</h2>
+<table>
+<tr><th style="width:38%">Problem</th><th>How we overcame it</th></tr>
+<tr><td>The Gemini model returned "404 not found" for our new project.</td><td>Newer models are only served from the <b>global</b> endpoint. We switched to <code>gemini-3.8-flash</code> on <code>global</code> and added backup models.</td></tr>
+<tr><td>Gemini returned "403": Vertex AI is blocked on free-trial billing.</td><td>We upgraded billing (the free credit is still used first). We also added automatic retries and a fallback to a Google AI Studio key, so the demo never breaks.</td></tr>
+<tr><td>The microphone only works on HTTPS, and we had no domain.</td><td>Caddy gets a free HTTPS certificate automatically. First we used <code>sslip.io</code> (a hostname made from the IP), then a free DuckDNS name: <code>raiseclass.duckdns.org</code>.</td></tr>
+<tr><td>Google ends a speech stream after about 5 minutes.</td><td>We open a fresh stream every 4.5 minutes and close the old one gently, so no words are lost.</td></tr>
+<tr><td>Captions garbled Indian-accented English.</td><td>We tested several settings. <code>en-US</code> with the <code>latest_long</code> model was word-perfect, and slide key terms are sent as hints.</td></tr>
+<tr><td>Fear of a surprise cloud bill.</td><td>Hard daily and total caps in the code, caching, a pause on silence, and budget email alerts.</td></tr>
+<tr><td>GitHub flagged an API key in our code.</td><td>We moved it to a git-ignored <code>.env.local</code> file and cleaned it out of the git history.</td></tr>
+<tr><td>The VM restarted with a new IP address.</td><td>We reserved the IP as a <b>static IP</b>, so it never changes again, and gave it the name <code>raiseclass.duckdns.org</code>.</td></tr>
+</table>
+
+<h2 class="pb">9. Questions judges may ask, and how to answer</h2>
+<div class="qa"><div class="q">Q1. Why would students use this instead of just raising their hand?</div><div class="a">They don't raise their hand now: that's the problem. A tap is silent, anonymous and takes one second. Even shy students, or students who think in Tamil, will tap.</div></div>
+<div class="qa"><div class="q">Q2. Won't students misuse it or spam the button?</div><div class="a">Each student can tap once per slide per minute, and only the latest tap counts. The teacher sees percentages, not raw clicks. Anyone who "fakes" being lost only gets themselves a recap.</div></div>
+<div class="qa"><div class="q">Q3. Is it really anonymous? What about privacy?</div><div class="a">Students sign in anonymously, with no name or email. The teacher only sees totals, and questions have no names. Every Google call happens on the server, never from the phone.</div></div>
+<div class="qa"><div class="q">Q4. Why Google Cloud and these particular services?</div><div class="a">Gemini reads whole PDFs, images included, and writes good Tamil and Hindi. Speech-to-Text and Text-to-Speech have Indian voices. Firestore, Storage and BigQuery are serverless, and the VM runs in the free tier. Everything uses one identity and one bill.</div></div>
+<div class="qa"><div class="q">Q5. How does it scale to a whole college?</div><div class="a">The server only relays small messages, and the heavy work is in Google's managed services. One small VM handles a class of 60–120. For many classes we would move to Cloud Run or a managed instance group with a shared live store (Memorystore), because the code already separates live state from storage.</div></div>
+<div class="qa"><div class="q">Q6. What does it cost?</div><div class="a">About ₹100 per hour-long lecture for 60 students, under ₹2 per student, and mostly for captions. One AI call per PDF, cached recaps and a captions pause during silence keep it low. Hard caps in the code stop any runaway bill.</div></div>
+<div class="qa"><div class="q">Q7. What if the AI is wrong?</div><div class="a">The AI only explains the teacher's own slides and captions, so it can't wander off-topic. Output is checked as structured JSON. The teacher still sees which slides confused people and can explain them again live. The AI supports the teacher; it doesn't replace them.</div></div>
+<div class="qa"><div class="q">Q8. What if the internet or the AI is down?</div><div class="a">Phones reconnect automatically. If Gemini fails, we retry, then try backup models, then a backup key. Data is saved to Firestore every 30 s, so nothing is lost.</div></div>
+<div class="qa"><div class="q">Q9. How is this different from Google Forms, Mentimeter or Slido?</div><div class="a">Those are polls the teacher has to start. Raise is always on and pinned to the exact slide. It adds captions and screen-reader descriptions for disabled students and personal recaps in Tamil and Hindi. Nobody else closes the loop after class.</div></div>
+<div class="qa"><div class="q">Q10. Why a VM and not Cloud Run?</div><div class="a">Live WebSockets and 5-minute audio streams need a server that stays up. An e2-micro VM is free-tier and simple. Cloud Run is our next step for scale.</div></div>
+<div class="qa"><div class="q">Q11. How do you handle Tamil and Hindi?</div><div class="a">All interface text is translated (154 strings). Gemini writes recaps in the student's language and keeps technical terms in English, which is how students actually study. Text-to-Speech reads them with ta-IN and hi-IN voices.</div></div>
+<div class="qa"><div class="q">Q12. How do blind students use slides?</div><div class="a">Gemini writes a description of each slide, diagrams included. Screen readers such as TalkBack or VoiceOver read it, slide changes are announced, and recaps can be listened to.</div></div>
+<div class="qa"><div class="q">Q13. Who pays? What's the business model?</div><div class="a">B2B2C SaaS: colleges pay per semester, and students and teachers use it free. Government colleges (B2G) are another route through accessibility programmes.</div></div>
+<div class="qa"><div class="q">Q14. What did each of you do?</div><div class="a">Each member answers from section 7.</div></div>
+<div class="qa"><div class="q">Q15. Is it secure?</div><div class="a">It uses HTTPS everywhere. Every request carries a Google login token that the server checks, and teacher routes refuse anonymous users. There are no secret key files: the VM has its own minimal-permission identity. Requests are size-limited and rate-limited.</div></div>
+
+<div class="qa"><div class="q">Q16. Why didn't you deploy on Vercel?</div><div class="a">Vercel's serverless functions can't keep live WebSocket and audio connections open for a whole lecture. A GCP VM can, it calls Google's AI with its own identity (no keys to leak), and it's free-tier.</div></div>
+<div class="qa"><div class="q">Q17. Where is it running?</div><div class="a">On a Google Compute Engine VM in us-central1, with a static IP and the free DuckDNS name raiseclass.duckdns.org. Caddy handles HTTPS and PM2 keeps Node.js alive. AI, speech and data run in Google's managed services in the same project.</div></div>
+
+<h2>10. What we can improve next</h2>
+<ul>
+<li><b>A paid custom domain</b> (e.g. raiseclass.in) instead of the free DuckDNS name.</li>
+<li><b>Scale out:</b> Cloud Run or several VMs, with Memorystore (Redis) for shared live state, Cloud Monitoring uptime alerts and Cloud Build for automatic deploys.</li>
+<li><b>Captions in Tamil and Hindi</b>, plus live translation of captions.</li>
+<li><b>Teacher analytics dashboard:</b> Looker Studio on BigQuery, showing "slides that confuse every batch" across the semester.</li>
+<li><b>Integration</b> with Google Classroom and Moodle, so recaps appear where students already study.</li>
+<li><b>More languages</b> (Telugu, Kannada, Malayalam, Bengali) and Indian Sign Language support.</li>
+<li><b>Installable app (PWA)</b> with offline recaps, plus a low-bandwidth mode for weak Wi-Fi.</li>
+<li><b>Personalised practice:</b> track quiz results over time and suggest revision before exams.</li>
+</ul>
+
+<h2>11. 60-second pitch (memorise)</h2>
+<div class="say">"In every lecture, students get lost, and almost none raise their hand. It's worse for students who are deaf, blind, dyslexic, or who moved from Tamil-medium school to English lectures. <b>Raise</b> gives every student a silent, anonymous 'I'm lost' button pinned to the exact slide. The teacher sees a live confusion radar and can explain again right away. Deaf students get live captions, and blind students get AI descriptions of every slide. After class, each student gets a recap of only the slides they flagged, in English, Tamil or Hindi, as text or audio, with a quick quiz. It's built on Google Cloud: Gemini, Speech-to-Text, Text-to-Speech, Firestore, Storage and BigQuery, on a free-tier VM, and costs under ₹2 per student per lecture. No app to install: scan a QR and you're in."</div>
+
+</body>
+</html>

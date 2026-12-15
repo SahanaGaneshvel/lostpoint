@@ -3,7 +3,7 @@
 Read this end to end before the evaluation. Every team member should be able to explain any
 part of it. Each section ends with "How to say it to the jury" where useful.
 
-- Live site: https://34-31-240-224.sslip.io (teacher: `/teacher/`, student: `/student/`)
+- Live site: https://raiseclass.duckdns.org (teacher: `/teacher/`, student: `/student/`)
 - Code: this repository. The product name shown to users is **Raise**; folders, the GCP project
   and the repo still use the codename `lostpoint`. Both names mean the same app.
 
@@ -65,7 +65,7 @@ Choices are remembered on the device. Animations follow the phone's "reduce moti
    │ HTTPS + WebSocket (/ws)        │ HTTPS + WebSocket          (Google sign-in, anonymous)
    ▼                                 ▼                                    ▲ ID tokens
  ┌──────────── Compute Engine e2-micro VM · us-central1-a ─────────────────┼──┐
- │ Caddy  ── automatic HTTPS (Let's Encrypt via sslip.io hostname)          │  │
+ │ Caddy  ── automatic HTTPS (Let's Encrypt, raiseclass.duckdns.org)            │  │
  │   ├─ /            → static React build (web/dist)                        │  │
  │   ├─ /content/*   → content/strings.json (UI wording, 3 languages)       │  │
  │   ├─ /api/*  ──┐                                                         │  │
@@ -82,9 +82,9 @@ Why this shape:
   heavy work (AI, speech, storage) runs in Google's managed services.
 - **WebSockets** (Socket.IO) give sub-second slide sync and taps for 60+ phones.
 - **Live state in memory, saved to Firestore every 30 s**: fast during class, durable after.
-- **Browsers only allow the microphone on HTTPS**, which is why Caddy + an `sslip.io`
-  hostname are needed (sslip.io turns `34-31-240-224.sslip.io` into the IP, so we get a real
-  certificate without buying a domain).
+- **Browsers only allow the microphone on HTTPS**, which is why Caddy + a hostname are needed:
+  the free DuckDNS name `raiseclass.duckdns.org` points to the static IP, so Caddy gets a real
+  certificate without buying a domain.
 
 ---
 
@@ -177,7 +177,9 @@ minimum roles it needs. The browser never talks to Firestore or Storage directly
 
 ## 6. Cost safety (we must stay inside the free-trial credit)
 
-1. **Free trial**: Google cannot charge the card unless someone clicks "Upgrade". Never do.
+1. **Billing**: the account was upgraded to paid on 14 Dec 2026 because Vertex AI Gemini
+   refuses free-trial accounts. The remaining free credit is used first; the caps below keep
+   total spend far below it. Unlink billing after the hackathon.
 2. **Hard caps in code** (`server/src/budget.js`): per day and in total.
 
    | Paid API | Per day | Total | Worst case |
@@ -282,9 +284,12 @@ sudo -u lostpoint pm2 logs lostpoint --lines 60 --nostream
 curl -s localhost:8080/api/stats        # memory, sockets, spending-cap usage
 ```
 
-If the VM's external IP changes (it is ephemeral): update `/etc/default/caddy-lostpoint`
-(`LP_HOST=<new-ip-with-dashes>.sslip.io`), `sudo systemctl restart caddy`, and add the new
-hostname in Firebase → Authentication → Settings → Authorized domains.
+Address: the VM's IP 34.172.74.113 is reserved as a static IP (`lostpoint-ip`, us-central1) and
+the free DuckDNS name `raiseclass.duckdns.org` points to it (set on duckdns.org). Caddy reads the
+hostname from `/etc/default/caddy-lostpoint` (`LP_HOST=raiseclass.duckdns.org`). If the hostname
+ever changes: edit that file, `sudo systemctl restart caddy`, and add the hostname in Firebase →
+Authentication → Settings → Authorized domains. After the hackathon release the static IP:
+`gcloud compute addresses delete lostpoint-ip --region us-central1`.
 
 ---
 

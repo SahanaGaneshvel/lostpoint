@@ -2,7 +2,7 @@
 
 ## The evening before
 - [ ] `git tag demo-final` pushed; the VM runs that commit (`/api/health` ok).
-- [ ] Open https://34-31-240-224.sslip.io/api/stats: budget usage well under caps.
+- [ ] Open https://raiseclass.duckdns.org/api/stats: budget usage well under caps.
 - [ ] Do one full rehearsal on the live site: teacher laptop + 3 phones (English, Tamil simple, Hindi), captions on, end class, open all three recaps.
 - [ ] Backup video recorded (screen + phone camera) and saved offline on the laptop and a phone.
 - [ ] Sample deck `test/sample-lecture.pdf` is on the laptop desktop.
