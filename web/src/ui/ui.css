@@ -42,8 +42,10 @@
 
   --text: 1rem;
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
-  color-scheme: light;
+  /* "only light" stops phone browsers (Chrome "darken websites", Samsung dark mode) from force-darkening the light theme. */
+  color-scheme: only light;
 }
+html:has(> body.theme-dark) { color-scheme: dark; }
 
 /* Dark presenter theme (teacher). */
 .theme-dark {
