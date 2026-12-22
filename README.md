@@ -7,6 +7,12 @@ slides they marked, in English, Tamil or Hindi.
 
 **Live:** https://raiseclass.duckdns.org (teacher: `/teacher/` · student: `/student/`)
 
+### Watch the film
+
+[![Watch the Raise film](pitch/Raise_film_poster.jpg)](pitch/Raise_film.mp4)
+
+*2 minutes: a teacher starts a class, a student taps "I'm lost", and everyone gets a recap. Click to play ([download MP4](https://github.com/SahanaGaneshvel/lostpoint/raw/main/pitch/Raise_film.mp4)).*
+
 Built for the **Smart Education** theme of the Digital Campus on Google Cloud Hack Sprint
 (Hindustan Institute of Technology and Science, December 2026). Codename during the build:
 *LostPoint* (the repo, VM and service names still use it).
